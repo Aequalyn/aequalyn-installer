@@ -948,9 +948,16 @@ if [[ -d "$AEQUALYN_ROOT/themes" ]]; then
     chown -h "$UID_T:$GID_T" "/mnt/home/$USERNAME/.config/aequalyn/current/theme" 2>/dev/null || true
 fi
  
+[[ -d "$AEQUALYN_ROOT" ]] \
+    || abort "the Aequalyn source tree $AEQUALYN_ROOT is missing; cannot install the desktop"
 mkdir -p /mnt/usr/share/aequalyn /mnt/etc/aequalyn
 chmod 755 /mnt/usr/share/aequalyn /mnt/etc/aequalyn 2>/dev/null || true
-cp -r "$AEQUALYN_ROOT/." /mnt/usr/share/aequalyn/
+cp -a "$AEQUALYN_ROOT/." /mnt/usr/share/aequalyn/
+# Fail loudly rather than reporting a successful install with no desktop tree.
+for required in install.sh bin/aequalyn-session bin/aequalyn-update installer/aequalyn-install; do
+    [[ -e "/mnt/usr/share/aequalyn/$required" ]] \
+        || abort "the Aequalyn tree was not copied: /usr/share/aequalyn/$required is missing"
+done
 # Make /usr/share/aequalyn a git repo tracking GitHub so aequalyn-update can
 # pull updates later. remote add is local (no network), so offline installs
 # still work; aequalyn-update fetches when the user runs it online.
@@ -1047,6 +1054,12 @@ printf 'Aequalyn %s\n' "$(cat "$AEQUALYN_ROOT/VERSION" 2>/dev/null || echo 0.1.0
 mkdir -p /mnt/usr/local/bin
 for s in aequalyn-install aequalyn-update aequalyn-detect aequalyn-repair aequalyn-live-session; do
     [[ -f "$AEQUALYN_ROOT/installer/$s" ]] && cp "$AEQUALYN_ROOT/installer/$s" "/mnt/usr/local/bin/$s"
+done
+# Every Aequalyn helper in bin/ belongs on the installed PATH. Copying just a
+# hand-picked few left the installed desktop without most of its commands.
+for f in "$AEQUALYN_ROOT"/bin/aequalyn-*; do
+    [[ -f "$f" ]] || continue
+    install -m 0755 "$f" "/mnt/usr/local/bin/$(basename "$f")"
 done
 # aequalyn-provision-user lives in bin/, not installer/.
 if [[ -f "$AEQUALYN_ROOT/bin/aequalyn-provision-user" ]]; then
@@ -1228,6 +1241,7 @@ fi
 # in ~/.local/bin; Hyprland inherits PATH from the login shell.
 cat > /mnt/etc/profile.d/aequalyn-path.sh <<'EOF'
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac
+case ":$PATH:" in *":/usr/share/aequalyn/bin:"*) ;; *) export PATH="/usr/share/aequalyn/bin:$PATH" ;; esac
 EOF
 cat > /mnt/usr/local/bin/aequalyn-desktop <<'EOF'
 #!/usr/bin/env bash
@@ -1407,6 +1421,15 @@ EOF
     arch-chroot /mnt systemctl enable aequalyn-pacman-online.service >/dev/null 2>&1 || true
     ok "offline pacman key/sync unit enabled"
 fi
+# Last check before declaring success: the tree and the commands the desktop
+# actually runs must exist in the installed system, not just on the live ISO.
+for c in aequalyn aequalyn-install aequalyn-update aequalyn-detect aequalyn-repair \
+         aequalyn-session aequalyn-compositor aequalyn-watchdog; do
+    [[ -e "/mnt/usr/local/bin/$c" || -e "/mnt/home/$USERNAME/.local/bin/$c" ]] \
+        || abort "installed desktop is incomplete: $c is not on PATH"
+done
+[[ -f /mnt/usr/share/aequalyn/install.sh ]] \
+    || abort "installed desktop is incomplete: /usr/share/aequalyn is missing"
 ok "Aequalyn desktop installed"
 
 # ---------------------------------------------------------- permissions -------
