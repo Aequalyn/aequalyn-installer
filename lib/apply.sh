@@ -17,14 +17,27 @@ if [[ "${AEQUALYN_TEE_LOG:-0}" == "1" && -n "$LOGFILE" ]]; then
     mkdir -p "$(dirname "$LOGFILE")" 2>/dev/null || true
     exec > >(tee -a "$LOGFILE") 2>&1
 fi
-AEQUALYN_ROOT=${AEQUALYN_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}
-export AEQUALYN_ROOT
-
 info() { printf '\033[0;34m  INFO\033[0m    %s\n' "$*"; }
 ok()   { printf '\033[0;32m  OK\033[0m      %s\n' "$*"; }
 warn() { printf '\033[1;33m  WARN\033[0m    %s\n' "$*"; }
 abort(){ printf '\033[0;31m  ABORT\033[0m   %s\n' "$*"; exit 1; }
 trap 'printf "\n\033[0;31m  INSTALL FAILED\033[0m  lib/apply.sh line %s: %s\n  The system is NOT bootable. Log: %s\n" "$LINENO" "$BASH_COMMAND" "$LOGFILE"' ERR
+
+# Where the assembled Aequalyn tree lives. On the live ISO this script sits at
+# /opt/aequalyn/installer/lib/apply.sh, so the parent of its parent is /opt/aequalyn.
+# Resolve the path physically (cd -P) so a tree reached through /usr/share/aequalyn
+# (a symlink to /opt/aequalyn on the ISO) is copied as a real directory, and fall
+# back to the ISO path when an inherited AEQUALYN_ROOT points somewhere incomplete.
+resolve_tree() {
+    local dir=$1
+    [[ -n $dir && -f "$dir/install.sh" ]] || return 1
+    (cd -P "$dir" && pwd)
+}
+AEQUALYN_ROOT=$(resolve_tree "${AEQUALYN_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}" \
+    || resolve_tree /opt/aequalyn \
+    || resolve_tree /usr/share/aequalyn) \
+    || abort "the Aequalyn source tree is missing; cannot install the desktop"
+export AEQUALYN_ROOT
 
 # --------------------------------------------------------------- config ------
 ENV_FILE=$(mktemp)
@@ -871,42 +884,27 @@ GID_T=$(arch-chroot /mnt id -g "$USERNAME" 2>/dev/null || awk -F: -v u="$USERNAM
 mkdir -p "/mnt/home/$USERNAME"
 AEQUALYN_SEED_WEBAPPS="$SEED_WEBAPPS" AEQUALYN_WEBAPP_BROWSER="$BROWSER" \
     bash "$AEQUALYN_ROOT/install.sh" --target "/mnt/home/$USERNAME" --owner "$UID_T:$GID_T"
-# The supervisor is the shell's own command, not one in bin/. A fresh install
-# must not depend on which install.sh happens to be bundled on the ISO: older
-# ones copied the shell with stripped modes and never linked the watchdog (or
-# linked it to /mnt/home/... which is gone after the reboot). Do both here,
-# with a relative link that survives the chroot, whatever install.sh did.
-WD_REL=".config/quickshell/tools/watchdog/aequalyn-watchdog"
-WD_ABS="/mnt/home/$USERNAME/$WD_REL"
-if [[ -f "$WD_ABS" ]]; then
-    chmod 755 "$WD_ABS"
-    mkdir -p "/mnt/home/$USERNAME/.local/bin"
-    ln -sfn "../../$WD_REL" "/mnt/home/$USERNAME/.local/bin/aequalyn-watchdog"
-    chown -h "$UID_T:$GID_T" "/mnt/home/$USERNAME/.local/bin/aequalyn-watchdog" 2>/dev/null || true
-    ok "watchdog supervisor linked on PATH"
-else
-    warn "watchdog supervisor missing from the shell tree; the desktop will be unsupervised"
-fi
-# Same for the enterprise Wi-Fi helper used by Settings -> Wi-Fi. Older ISOs
-# won't have it in bin/, so link it from the installed shell tree here too.
-EAP_REL=".config/quickshell/tools/wifi/aequalyn-wifi-eap"
-EAP_ABS="/mnt/home/$USERNAME/$EAP_REL"
-if [[ -f "$EAP_ABS" ]]; then
-    chmod 755 "$EAP_ABS"
-    mkdir -p "/mnt/home/$USERNAME/.local/bin"
-    ln -sfn "../../$EAP_REL" "/mnt/home/$USERNAME/.local/bin/aequalyn-wifi-eap"
-    chown -h "$UID_T:$GID_T" "/mnt/home/$USERNAME/.local/bin/aequalyn-wifi-eap" 2>/dev/null || true
-    ok "enterprise Wi-Fi helper linked on PATH"
-fi
-SPD_REL=".config/quickshell/tools/wifi/aequalyn-wifi-speed"
-SPD_ABS="/mnt/home/$USERNAME/$SPD_REL"
-if [[ -f "$SPD_ABS" ]]; then
-    chmod 755 "$SPD_ABS"
-    mkdir -p "/mnt/home/$USERNAME/.local/bin"
-    ln -sfn "../../$SPD_REL" "/mnt/home/$USERNAME/.local/bin/aequalyn-wifi-speed"
-    chown -h "$UID_T:$GID_T" "/mnt/home/$USERNAME/.local/bin/aequalyn-wifi-speed" 2>/dev/null || true
-    ok "fast.com Wi-Fi speed helper linked on PATH"
-fi
+# Every command script shipped in the installed shell trees belongs on the
+# user's PATH. ~/.local/bin is added to PATH for this user below (and by the
+# desktop wrapper), so link them ALL there with relative links that survive the
+# chroot -- no hardcoded list of helpers that silently misses new ones. A fresh
+# install must not depend on which install.sh the ISO happened to bundle: older
+# ones copied the shell with stripped modes and never linked these tools at all.
+HOME_ABS="/mnt/home/$USERNAME"
+mkdir -p "$HOME_ABS/.local/bin"
+declare -A linked_names=()
+while IFS= read -r -d '' script; do
+    name=${script##*/}
+    [[ -f $script && $name == aequalyn-* ]] || continue
+    chmod 755 "$script"
+    rel=${script#"$HOME_ABS/"}
+    ln -sfn "../../$rel" "$HOME_ABS/.local/bin/$name"
+    chown -h "$UID_T:$GID_T" "$HOME_ABS/.local/bin/$name" 2>/dev/null || true
+    linked_names["$name"]=1
+done < <(find "$HOME_ABS/.config"/quickshell*/tools -type f -name 'aequalyn-*' -print0 2>/dev/null)
+(( ${#linked_names[@]} > 0 )) \
+    && ok "${#linked_names[@]} shell helper scripts linked into ~/.local/bin on PATH" \
+    || warn "no shell helper scripts found to link into ~/.local/bin"
 # The Quickshell lock plugin will not lock without its root-owned PAM services.
 # Fresh installs stamp the migrations that would install them as done below, so
 # call the one-shot helper directly inside the target. SUDO_USER tells it whose
@@ -948,16 +946,59 @@ if [[ -d "$AEQUALYN_ROOT/themes" ]]; then
     chown -h "$UID_T:$GID_T" "/mnt/home/$USERNAME/.config/aequalyn/current/theme" 2>/dev/null || true
 fi
  
+# Stage the whole assembled tree under /usr/share/aequalyn on the target. The
+# live ISO keeps it in /opt/aequalyn (with /usr/share/aequalyn a symlink to it),
+# so this copy is the only thing that makes the desktop reach the installed
+# system. Replace a stale symlink first: mkdir -p would follow it and silently
+# copy into /opt/aequalyn on the target instead of /usr/share/aequalyn.
 [[ -d "$AEQUALYN_ROOT" ]] \
     || abort "the Aequalyn source tree $AEQUALYN_ROOT is missing; cannot install the desktop"
+if [[ -L /mnt/usr/share/aequalyn ]]; then
+    rm -f /mnt/usr/share/aequalyn
+fi
 mkdir -p /mnt/usr/share/aequalyn /mnt/etc/aequalyn
 chmod 755 /mnt/usr/share/aequalyn /mnt/etc/aequalyn 2>/dev/null || true
 cp -a "$AEQUALYN_ROOT/." /mnt/usr/share/aequalyn/
 # Fail loudly rather than reporting a successful install with no desktop tree.
-for required in install.sh bin/aequalyn-session bin/aequalyn-update installer/aequalyn-install; do
+for required in install.sh bin/aequalyn-session bin/aequalyn-update installer/aequalyn-install \
+                shell/variants/niri/config/niri/aequalyn.kdl; do
     [[ -e "/mnt/usr/share/aequalyn/$required" ]] \
         || abort "the Aequalyn tree was not copied: /usr/share/aequalyn/$required is missing"
 done
+ok "Aequalyn source tree copied to /usr/share/aequalyn"
+
+# The niri compositor config is part of the user's ~/.config. Stage the whole
+# shipped niri config folder from that copied tree -- not just aequalyn.kdl --
+# so config.kdl and every aequalyn/*.kdl seed reach the installed system. An
+# existing config.kdl is user state and is kept, with a stale absolute include
+# repaired to the relative one that works after the reboot.
+NIRI_SRC=/mnt/usr/share/aequalyn/shell/variants/niri/config/niri
+NIRI_DST="/mnt/home/$USERNAME/.config/niri"
+if [[ -d "$NIRI_SRC" ]]; then
+    mkdir -p "$NIRI_DST/aequalyn"
+    cp -a "$NIRI_SRC/." "$NIRI_DST/"
+    if [[ ! -f "$NIRI_DST/config.kdl" ]]; then
+        cat > "$NIRI_DST/config.kdl" <<'KDL'
+// Aequalyn niri session: the compositor config lives in the shell variant.
+// Relative to this file: niri resolves includes against the config's own
+// directory, so the same line works for /etc/skel, /home/live and every
+// installed user. Never bake in /mnt/home/<user> -- that only exists while
+// the installer is running and leaves the installed session broken.
+include "aequalyn.kdl"
+KDL
+    fi
+    if grep -Eq '^[[:space:]]*include[[:space:]]+"[^"]*aequalyn\.kdl"' "$NIRI_DST/config.kdl"; then
+        sed -Ei 's|^([[:space:]]*include[[:space:]]+)"[^"]*aequalyn\.kdl"|\1"aequalyn.kdl"|' "$NIRI_DST/config.kdl"
+    fi
+    chown -R "$UID_T:$GID_T" "$NIRI_DST" 2>/dev/null || true
+    for required in aequalyn.kdl config.kdl; do
+        [[ -e "$NIRI_DST/$required" ]] \
+            || abort "the niri config was not copied: ~/.config/niri/$required is missing"
+    done
+    ok "niri config staged into the installed user's ~/.config/niri"
+else
+    warn "niri config missing from the installed tree; the niri session may start unconfigured"
+fi
 # Make /usr/share/aequalyn a git repo tracking GitHub so aequalyn-update can
 # pull updates later. remote add is local (no network), so offline installs
 # still work; aequalyn-update fetches when the user runs it online.
@@ -1237,8 +1278,10 @@ fi
 # Starts Hyprland; if it dies at once (a VM without 3D acceleration), retries
 # with software rendering, then without atomic modesetting. Returns to the
 # console if nothing works.
-# The desktop's own commands (aequalyn-session-start, the bar's helpers) live
-# in ~/.local/bin; Hyprland inherits PATH from the login shell.
+# Put the whole ~/.local/bin directory on this user's PATH: every script linked
+# or written there (the shell helpers above, aequalyn-session-start, the bar's
+# commands) is then runnable by name, with nothing listed individually. Both
+# compositors inherit PATH from the login shell.
 cat > /mnt/etc/profile.d/aequalyn-path.sh <<'EOF'
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac
 case ":$PATH:" in *":/usr/share/aequalyn/bin:"*) ;; *) export PATH="/usr/share/aequalyn/bin:$PATH" ;; esac
