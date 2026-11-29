@@ -135,6 +135,31 @@ OFFLINE=0
 # pacstrap runs; `--init` is idempotent (it only mints the local signing
 # key when none is available) and `--populate` re-imports the keys shipped
 # by archlinux-keyring.
+make_combined_conf() { # offline repo + online mirrors
+    local f
+    f=$(mktemp /tmp/aequalyn-pacman-XXXX.conf)
+    cat > "$f" <<'EOF'
+[options]
+Architecture = auto
+SigLevel = Never
+LocalFileSigLevel = Optional
+ParallelDownloads = 8
+[offline]
+SigLevel = Never
+Server = file:///var/cache/offline-repo/
+EOF
+    cat >> "$f" <<'EOF'
+
+[core]
+Include = /etc/pacman.d/mirrorlist
+[extra]
+Include = /etc/pacman.d/mirrorlist
+[multilib]
+Include = /etc/pacman.d/mirrorlist
+EOF
+    printf '%s' "$f"
+}
+
 online_ready() {
     ping -c 1 -W 2 archlinux.org >/dev/null 2>&1 || { WHY="no internet and no offline repo"; return 1; }
     info "initialising the pacman keyring ..."
@@ -161,9 +186,14 @@ Server = file:///var/cache/offline-repo/
 EOF
     ok "using bundled offline repository"
 else
-    PACMAN_CONF="/etc/pacman.conf"
+    if [[ -f "$OFFLINE_REPO/offline.db" ]]; then
+        PACMAN_CONF=$(make_combined_conf)
+        ok "using online Arch mirrors + bundled offline repository"
+    else
+        PACMAN_CONF="/etc/pacman.conf"
+        ok "using online Arch mirrors"
+    fi
     online_ready || abort "$WHY"
-    ok "using online Arch mirrors"
 fi
 
 # ---------------------------------------------------------- package list -----
@@ -205,6 +235,10 @@ done < "$DET_ENV"
 rm -f "$DET_ENV"
 [[ -n "$UCODE" ]] && PKGS+=($UCODE)
 [[ -n "$GPU_PKGS" ]] && PKGS+=($GPU_PKGS)
+# Hybrid (Optimus) systems get the PRIME offload helper alongside the iGPU Mesa stack.
+if [[ "$GPU_PKGS" == *nvidia* && "$GPU_PKGS" == *mesa* ]]; then
+    PKGS+=(nvidia-prime)
+fi
 [[ "$BATTERY" == "yes" ]] && PKGS+=(tlp)
 
 # Profiles (cumulative, deduplicated later)
@@ -219,6 +253,8 @@ done
 if [[ " ${PKGS[*]} " == *" steam "* || " ${PKGS[*]} " == *" wine "* ]]; then
     PKGS+=(lib32-mesa)
     case "$GPU_PKGS" in
+        *580xx*)  PKGS+=(lib32-nvidia-580xx-utils) ;;
+        *470xx*)  PKGS+=(lib32-nvidia-470xx-utils) ;;
         *nvidia*) PKGS+=(lib32-nvidia-utils) ;;
         *radeon*) PKGS+=(lib32-vulkan-radeon) ;;
         *intel*)  PKGS+=(lib32-vulkan-intel) ;;
@@ -238,7 +274,11 @@ if [[ $OFFLINE -eq 1 && "$SOURCE" == "auto" ]]; then
         info "not on the ISO: ${NEEDS[*]}"
         if online_ready && pacman -Sy >/dev/null 2>&1; then
             OFFLINE=0
-            PACMAN_CONF="/etc/pacman.conf"
+            if [[ -f "$OFFLINE_REPO/offline.db" ]]; then
+                PACMAN_CONF=$(make_combined_conf)
+            else
+                PACMAN_CONF="/etc/pacman.conf"
+            fi
             ok "using online Arch mirrors, which have all of it"
         else
             warn "no usable internet connection: they are added at the first start that has one"
@@ -290,7 +330,7 @@ else
     FILTERED=()
     pacman -Sy >/dev/null 2>&1 || abort "the Arch mirrors could not be reached"
     for p in $(printf '%s\n' "${PKGS[@]}" | grep -v '^$' | sort -u); do
-        if pacman -Sp --print-format '%n' "$p" >/dev/null 2>&1; then
+        if in_offline "$p" || pacman -Sp --print-format '%n' "$p" >/dev/null 2>&1; then
             FILTERED+=("$p")
         else
             warn "$p is not in the Arch repositories"
@@ -458,10 +498,14 @@ fi
 
 # ---------------------------------------------------------- kernel cmdline ---
 if [[ "$ENCRYPT" == "true" ]]; then
-    CMDLINE="quiet splash cryptdevice=UUID=${LUKS_UUID}:aequalyn_root root=/dev/mapper/aequalyn_root rw rootflags=subvol=@ rootfstype=btrfs"
+    CMDLINE="quiet splash cryptdevice=UUID=${LUKS_UUID}:aequalyn_root root=/dev/mapper/aequalyn_root rw rootflags=subvol=@ rootfstype=btrfs module_blacklist=nouveau"
 else
     ROOT_UUID=$(blkid -s UUID -o value "$ROOT_MAP")
-    CMDLINE="quiet splash root=UUID=${ROOT_UUID} rw rootflags=subvol=@ rootfstype=btrfs"
+    CMDLINE="quiet splash root=UUID=${ROOT_UUID} rw rootflags=subvol=@ rootfstype=btrfs module_blacklist=nouveau"
+fi
+# Drivers older than 560 do not enable modeset by default (Arch Wiki).
+if [[ "$GPU_PKGS" == *470xx* || "$GPU_PKGS" == *390xx* || "$GPU_PKGS" == *340xx* ]]; then
+    CMDLINE="$CMDLINE nvidia_drm.modeset=1"
 fi
 CMDLINE_FB=${CMDLINE/quiet splash /quiet }
 
@@ -587,6 +631,7 @@ DISK="__DISK__"
 CHAINLOAD="__CHAINLOAD__"
 CMDLINE="__CMDLINE__"
 CMDLINE_FB="__CMDLINE_FB__"
+GPU_PKGS="__GPU_PKGS__"
 FLATPAK="__FLATPAK__"
 
 ln -sf "/usr/share/zoneinfo/$TIMEZONE" /etc/localtime
@@ -654,7 +699,11 @@ Include = /etc/pacman.d/mirrorlist
 Include = /etc/pacman.d/mirrorlist
 PAC
 
-sed -i 's/^MODULES=.*/MODULES=(btrfs)/' /etc/mkinitcpio.conf
+if [[ "$GPU_PKGS" == *nvidia* ]]; then
+  sed -i 's/^MODULES=.*/MODULES=(nvidia nvidia_modeset nvidia_uvm nvidia_drm btrfs)/' /etc/mkinitcpio.conf
+else
+  sed -i 's/^MODULES=.*/MODULES=(btrfs)/' /etc/mkinitcpio.conf
+fi
 sed -i 's|^BINARIES=.*|BINARIES=(/usr/bin/btrfs)|' /etc/mkinitcpio.conf
 if [[ "$ENCRYPT" == "true" ]]; then
   sed -i 's/^HOOKS=.*/HOOKS=(base udev autodetect microcode modconf kms keyboard keymap block plymouth encrypt filesystems fsck)/' /etc/mkinitcpio.conf
@@ -868,7 +917,7 @@ PWHASH=$(printf '%s' "$PASSWORD" | openssl passwd -6 -stdin)
 printf "PWHASH='%s'\nLOCALE='%s'\nLANG_BASE='%s'\n" "$PWHASH" "$LOCALE" "$LOCALE_BASE" > /mnt/pwhash.env
 for kv in "TIMEZONE:$TIMEZONE" "HOSTNAME:$HOSTNAME" "KEYMAP:$KEYMAP" "USERNAME:$USERNAME" \
           "ENCRYPT:$ENCRYPT" "EFINUM:$EFI_NUM" "FIRMWARE:$FIRMWARE" "DISK:$DISK" "CHAINLOAD:$CHAINLOAD_WINDOWS" \
-          "CMDLINE:$CMDLINE" "CMDLINE_FB:$CMDLINE_FB" "FLATPAK:$FLATPAK"; do
+          "CMDLINE:$CMDLINE" "CMDLINE_FB:$CMDLINE_FB" "GPU_PKGS:$GPU_PKGS" "FLATPAK:$FLATPAK"; do
     k=${kv%%:*}; v=${kv#*:}
     sed -i "s|__${k}__|${v}|g" /mnt/setup.sh
 done

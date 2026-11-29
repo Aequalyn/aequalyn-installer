@@ -71,7 +71,7 @@ rc, off, pk, later, o = run("minimal")
 ok(off == "1" and not later, f"the base system alone stays offline, and fast {later}")
 rc, off, pk, later, o = run("minimal", browser="firefox")
 ok("firefox" in pk and "chromium" not in pk, "Firefox instead of Chromium")
-for gpu, lib in (("mesa vulkan-radeon", "lib32-vulkan-radeon"), ("mesa vulkan-intel", "lib32-vulkan-intel"), ("nvidia-open nvidia-utils", "lib32-nvidia-utils")):
+for gpu, lib in (("mesa vulkan-radeon", "lib32-vulkan-radeon"), ("mesa vulkan-intel", "lib32-vulkan-intel"), ("nvidia-open-dkms nvidia-utils", "lib32-nvidia-utils")):
     rc, off, pk, later, o = run("minimal gaming", gpu=gpu)
     ok(lib in pk and "lib32-mesa" in pk, f"games get this card's 32-bit driver: {lib}")
     ok(len({"lib32-vulkan-radeon", "lib32-vulkan-intel", "lib32-nvidia-utils"} & pk) == 1, "and only this card's")

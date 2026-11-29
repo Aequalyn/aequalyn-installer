@@ -18,17 +18,104 @@ cpu_vendor=$(awk -F: '/vendor_id/{gsub(/^[ \t]+/,"",$2); print $2; exit}' /proc/
 cpu_model=$(awk -F: '/model name/{gsub(/^[ \t]+/,"",$2); print $2; exit}' /proc/cpuinfo 2>/dev/null || true)
 
 # --- GPU --------------------------------------------------------------------
+# Detect every card, but keep the integrated (Intel/AMD) vendors around so a
+# hybrid (Optimus) setup still gets Mesa for the iGPU while the discrete
+# NVIDIA card gets the matching NVIDIA branch. NVIDIA has no iGPU here, so
+# every 0x10de card is treated as discrete.
 gpu_vendors=""
+has_nvidia=false
+has_amd=false
+has_intel=false
+nvidia_arches=""
+nvidia_driver="none"
+nvidia_branch=""
+first_nvidia_branch=""
+primary_nvidia_branch=""
 for v in /sys/class/drm/card*/device/vendor; do
     [[ -r "$v" ]] || continue
+    card_dir=$(dirname "$v")
+    [[ -r "$card_dir/uevent" ]] || continue
     id=$(cat "$v" 2>/dev/null || true)
     case "$id" in
-        0x10de) gpu_vendors="${gpu_vendors:+$gpu_vendors,}nvidia" ;;
-        0x1002) gpu_vendors="${gpu_vendors:+$gpu_vendors,}amd" ;;
-        0x8086) gpu_vendors="${gpu_vendors:+$gpu_vendors,}intel" ;;
+        0x10de)
+            [[ "$has_nvidia" == false ]] && gpu_vendors="${gpu_vendors:+$gpu_vendors,}nvidia"
+            has_nvidia=true
+            slot=$(sed -n 's/^PCI_SLOT_NAME=//p' "$card_dir/uevent" 2>/dev/null | head -n1 || true)
+            name=""
+            if [[ -n "$slot" ]] && command -v lspci >/dev/null 2>&1; then
+                name=$(lspci -s "$slot" 2>/dev/null || true)
+            fi
+            if [[ -z "$name" ]] && command -v lspci >/dev/null 2>&1; then
+                devid=$(sed -n 's/^PCI_ID=10DE://p' "$card_dir/uevent" 2>/dev/null | head -n1 || true)
+                [[ -n "$devid" ]] && name=$(lspci -nn -d "10de:$devid" 2>/dev/null | head -n1 || true)
+            fi
+            code=""
+            if [[ "$name" == *"NVIDIA Corporation"* ]]; then
+                token=$(printf '%s' "$name" | sed -n 's/.*NVIDIA Corporation[[:space:]]*\([A-Za-z0-9]*\).*/\1/p')
+                code=${token:0:2}
+            fi
+            case "$code" in
+                GB) arch="Blackwell"; branch="open" ;;
+                AD) arch="Ada"; branch="open" ;;
+                GA) arch="Ampere"; branch="open" ;;
+                TU) arch="Turing"; branch="open" ;;
+                GV) arch="Volta"; branch="580xx" ;;
+                GP) arch="Pascal"; branch="580xx" ;;
+                GM) arch="Maxwell"; branch="580xx" ;;
+                GK) arch="Kepler"; branch="470xx" ;;
+                GF) arch="Fermi"; branch="390xx" ;;
+                G8|G9|GT|G2) arch="Tesla"; branch="340xx" ;;
+                *) arch="unknown"; branch="open" ;;
+            esac
+            nvidia_arches="${nvidia_arches:+$nvidia_arches,}$arch"
+            if [[ -z "$first_nvidia_branch" ]]; then first_nvidia_branch="$branch"; fi
+            boot_vga=$(cat "$card_dir/boot_vga" 2>/dev/null || echo 0)
+            if [[ "$boot_vga" == "1" ]]; then primary_nvidia_branch="$branch"; fi
+            ;;
+        0x1002)
+            [[ "$has_amd" == false ]] && gpu_vendors="${gpu_vendors:+$gpu_vendors,}amd"
+            has_amd=true
+            ;;
+        0x8086)
+            [[ "$has_intel" == false ]] && gpu_vendors="${gpu_vendors:+$gpu_vendors,}intel"
+            has_intel=true
+            ;;
     esac
 done
 [[ -z "$gpu_vendors" ]] && gpu_vendors="unknown"
+
+# Choose the NVIDIA branch: prefer the boot (primary) GPU, then the first one.
+if [[ "$has_nvidia" == true ]]; then
+    if [[ -n "$primary_nvidia_branch" ]]; then
+        nvidia_branch="$primary_nvidia_branch"
+    else
+        nvidia_branch="$first_nvidia_branch"
+    fi
+    case "$nvidia_branch" in
+        open)   nvidia_driver="nvidia-open-dkms nvidia-utils" ;;
+        580xx)  nvidia_driver="nvidia-580xx-dkms nvidia-580xx-utils" ;;
+        470xx)  nvidia_driver="nvidia-470xx-dkms nvidia-470xx-utils" ;;
+        390xx)  nvidia_driver="nvidia-390xx-dkms nvidia-390xx-utils" ;;
+        340xx)  nvidia_driver="nvidia-340xx-dkms nvidia-340xx-utils" ;;
+        *)      nvidia_driver="nvidia-open-dkms nvidia-utils" ;;
+    esac
+fi
+[[ -z "$nvidia_arches" ]] && nvidia_arches="none"
+
+# Build the GPU package set: NVIDIA branch first, then Mesa for each iGPU vendor.
+gpu_pkgs=""
+if [[ "$has_nvidia" == true ]]; then
+    gpu_pkgs="$nvidia_driver"
+fi
+if [[ "$has_amd" == true ]]; then
+    gpu_pkgs="${gpu_pkgs:+$gpu_pkgs }mesa vulkan-radeon"
+fi
+if [[ "$has_intel" == true ]]; then
+    gpu_pkgs="${gpu_pkgs:+$gpu_pkgs }mesa vulkan-intel"
+fi
+# Deduplicate while preserving order.
+gpu_pkgs=$(printf '%s\n' $gpu_pkgs | awk 'NF && !seen[$0]++' | tr '\n' ' ' | sed 's/[[:space:]]*$//')
+[[ -z "$gpu_pkgs" ]] && gpu_pkgs="mesa"
 
 # --- Memory / firmware ------------------------------------------------------
 mem_kb=$(awk '/MemTotal/{print $2}' /proc/meminfo 2>/dev/null || echo 0)
@@ -104,13 +191,9 @@ fi
 # --- Microcode / GPU packages ------------------------------------------------
 ucode="intel-ucode"
 [[ "$cpu_vendor" == "AuthenticAMD" ]] && ucode="amd-ucode"
-gpu_pkgs=""
-case "$gpu_vendors" in
-    *nvidia*) gpu_pkgs="nvidia-open nvidia-utils" ;;
-    *amd*)    gpu_pkgs="mesa vulkan-radeon" ;;
-    *intel*)  gpu_pkgs="mesa vulkan-intel" ;;
-    *)        gpu_pkgs="mesa" ;;
-esac
+# gpu_pkgs was already computed above from the detected (discrete) GPU branch
+# plus any integrated GPU vendors. Keep it; fall back to mesa if empty.
+[[ -z "$gpu_pkgs" ]] && gpu_pkgs="mesa"
 
 # --- L1 proposal -------------------------------------------------------------
 profiles=(minimal)
@@ -134,24 +217,25 @@ profile_str="[$profile_str]"
 
 case "$OUT" in
     --shell)
-        printf 'CPU_VENDOR=%q\nCPU_MODEL=%q\nGPU_VENDORS=%q\nMEM_GB=%q\nFIRMWARE=%q\nCPUS=%q\nBATTERY=%q\n' \
-            "$cpu_vendor" "$cpu_model" "$gpu_vendors" "$mem_gb" "$firmware" "$ncpus" "$battery"
+        printf 'CPU_VENDOR=%q\nCPU_MODEL=%q\nGPU_VENDORS=%q\nGPU_PKGS=%q\nNVIDIA_ARCHES=%q\nNVIDIA_DRIVER=%q\nMEM_GB=%q\nFIRMWARE=%q\nCPUS=%q\nBATTERY=%q\n' \
+            "$cpu_vendor" "$cpu_model" "$gpu_vendors" "$gpu_pkgs" "$nvidia_arches" "$nvidia_driver" "$mem_gb" "$firmware" "$ncpus" "$battery"
         printf 'DISK_COUNT=%q\nFIRST_DISK=%q\nFIRST_SIZE=%q\nBOOT_DISK=%q\nWIN_EFI=%q\nFREE_GB=%q\n' \
             "$disk_count" "$first_disk" "$first_size" "$boot_disk" "$win_efi" "$free_gb"
-        printf 'UCODE=%q\nGPU_PKGS=%q\nPROFILES=%q\nENCRYPT=%q\nMODE=%q\nBROWSER=%q\nFLATPAK=%q\n' \
-            "$ucode" "$gpu_pkgs" "${profiles[*]}" "$encrypt" "$mode" "$browser" "$flatpak"
+        printf 'UCODE=%q\nPROFILES=%q\nENCRYPT=%q\nMODE=%q\nBROWSER=%q\nFLATPAK=%q\n' \
+            "$ucode" "${profiles[*]}" "$encrypt" "$mode" "$browser" "$flatpak"
         ;;
     --json)
-        python3 - "$cpu_vendor" "$gpu_vendors" "$mem_gb" "$firmware" "$battery" \
-                  "$disk_count" "$first_disk" "$win_efi" "$free_gb" "$ucode" \
-                  "${profiles[*]}" "$encrypt" "$mode" <<'PY'
+        python3 - "$cpu_vendor" "$gpu_vendors" "$gpu_pkgs" "$nvidia_arches" "$nvidia_driver" \
+                  "$mem_gb" "$firmware" "$battery" "$disk_count" "$first_disk" "$win_efi" \
+                  "$free_gb" "$ucode" "${profiles[*]}" "$encrypt" "$mode" <<'PY'
 import json, sys
-keys = ["cpu_vendor","gpu_vendors","mem_gb","firmware","battery","disk_count",
-        "first_disk","win_efi","free_gb","ucode","profiles","encrypt","mode"]
+keys = ["cpu_vendor","gpu_vendors","gpu_pkgs","nvidia_arches","nvidia_driver",
+        "mem_gb","firmware","battery","disk_count","first_disk","win_efi",
+        "free_gb","ucode","profiles","encrypt","mode"]
 vals = list(sys.argv[1:])
-vals[2] = int(vals[2]); vals[5] = int(vals[5]); vals[8] = int(vals[8])
-vals[10] = vals[10].split()
-vals[11] = vals[11] == "true"
+vals[5] = int(vals[5]); vals[8] = int(vals[8]); vals[11] = int(vals[11])
+vals[13] = vals[13].split()
+vals[14] = vals[14] == "true"
 print(json.dumps(dict(zip(keys, vals)), indent=2))
 PY
         ;;
@@ -211,6 +295,7 @@ Aequalyn hardware detection (L1)
   CPU             : $cpu_model ($cpu_vendor, $ncpus threads)
   Microcode       : $ucode
   GPU             : $gpu_vendors  -> $gpu_pkgs
+  NVIDIA arch     : $nvidia_arches  -> $nvidia_driver
   Memory          : ${mem_gb} GiB
   Laptop battery  : $battery
   Disks (excl. USB): $disk_count   first: ${first_disk:-none} (${first_size:-?})
