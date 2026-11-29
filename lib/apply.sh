@@ -1007,6 +1007,16 @@ if command -v git >/dev/null 2>&1 && [[ ! -d /mnt/usr/share/aequalyn/.git ]]; th
     git -C /mnt/usr/share/aequalyn remote add origin https://github.com/Aequalyn/aequalyn.git
 fi
 
+# Kill user processes on logout/session switch so apps do not linger across
+# compositor switches (niri <-> Hyprland). See migration 20261129-1.
+if [[ -f /mnt/etc/systemd/logind.conf ]]; then
+    if grep -qE '^[#[:space:]]*KillUserProcesses=' /mnt/etc/systemd/logind.conf; then
+        sed -i -E 's/^[#[:space:]]*KillUserProcesses=.*/KillUserProcesses=yes/' /mnt/etc/systemd/logind.conf
+    else
+        printf '\nKillUserProcesses=yes\n' >> /mnt/etc/systemd/logind.conf
+    fi
+fi
+
 # This machine starts at the ISO's own revision, which every migration in the
 # tree already brought older systems to: running them here could only move it
 # backwards (20261117-2, say, pins the shell revision that introduced
