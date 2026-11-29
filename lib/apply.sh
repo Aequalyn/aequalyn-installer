@@ -1243,6 +1243,25 @@ for entry in aequalyn aequalyn-niri; do
     src=$AEQUALYN_ROOT/assets/wayland-sessions/$entry.desktop
     [[ -f $src ]] && install -Dm644 "$src" "/mnt/usr/share/wayland-sessions/$entry.desktop"
 done
+# Hyprland's own session file runs start-hyprland, which aborts on SIGTERM at
+# log out or shutdown. Point it at Hyprland itself, and keep it so when the
+# hyprland package is upgraded.
+if [[ -f /mnt/usr/share/wayland-sessions/hyprland.desktop ]]; then
+    sed -i 's|^Exec=.*start-hyprland.*|Exec=/usr/bin/Hyprland|' /mnt/usr/share/wayland-sessions/hyprland.desktop
+fi
+mkdir -p /mnt/etc/pacman.d/hooks
+cat > /mnt/etc/pacman.d/hooks/aequalyn-hyprland-session.hook <<'EOF'
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/share/wayland-sessions/hyprland.desktop
+
+[Action]
+Description = Pointing the Hyprland session at Hyprland itself...
+When = PostTransaction
+Exec = /usr/bin/sed -i "s|^Exec=.*start-hyprland.*|Exec=/usr/bin/Hyprland|" /usr/share/wayland-sessions/hyprland.desktop
+EOF
 SDDM_SESSION=hyprland
 case $COMPOSITOR in
     niri)     SDDM_SESSION=aequalyn-niri ;;
@@ -1290,7 +1309,7 @@ cat > /mnt/usr/local/bin/aequalyn-desktop <<'EOF'
 #!/usr/bin/env bash
 export PATH="$HOME/.local/bin:$PATH"
 launch() {
-    if command -v start-hyprland >/dev/null 2>&1; then start-hyprland; else Hyprland; fi
+    Hyprland   # not start-hyprland: it aborts on SIGTERM at log out
 }
 t=$SECONDS; launch
 (( SECONDS - t < 15 )) || exit 0
