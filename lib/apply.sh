@@ -80,7 +80,7 @@ EXTRA=${PACKAGES_EXTRA:-}
 EDITOR=${PACKAGES_EDITOR:-nano}
 SNAPSHOT_BEFORE=${AGENT_SNAPSHOT_BEFORE:-true}
 COMPOSITOR=${AEQUALYN_COMPOSITOR:-hyprland}
-[[ $COMPOSITOR == hyprland || $COMPOSITOR == niri || $COMPOSITOR == both ]] || COMPOSITOR=hyprland
+[[ $COMPOSITOR == hyprland || $COMPOSITOR == niri || $COMPOSITOR == labwc || $COMPOSITOR == both ]] || COMPOSITOR=hyprland
 THEME_MODE=${AEQUALYN_THEME_MODE:-wallpaper}
 THEME_APPS=${AEQUALYN_THEME_APPS:-true}
 BAR_HEIGHT=${AEQUALYN_BAR_HEIGHT:-32}
@@ -205,9 +205,9 @@ read_list() { # read_list <file> -> package names
 PKGS=()
 LATER=()       # chosen, and not to be had now: aequalyn-add-packages gets them later
 PKGS+=($(read_list "$AEQUALYN_ROOT/packages/base.packages"))
-# Common desktop packages, plus BOTH compositor sets. Every install carries
-# both session entries and both shell trees, so a user can switch runners at
-# the greeter on a later boot without reinstalling or missing niri,
+# Common desktop packages, plus EVERY compositor set. Every install carries
+# all session entries and all shell trees, so a user can switch runners at
+# the greeter on a later boot without reinstalling or missing labwc, niri,
 # xwayland-satellite or its portal backends. `compositor` only picks the
 # default session / autologin value. Older bundles without the split lists
 # fall back to the combined desktop.packages.
@@ -215,8 +215,17 @@ if [[ -f "$AEQUALYN_ROOT/packages/desktop-common.packages" ]]; then
     PKGS+=($(read_list "$AEQUALYN_ROOT/packages/desktop-common.packages"))
     PKGS+=($(read_list "$AEQUALYN_ROOT/packages/compositor-hyprland.packages"))
     PKGS+=($(read_list "$AEQUALYN_ROOT/packages/compositor-niri.packages"))
+    # labwc variant: compositor, libinput (+ tools), swayidle, wlsunset, wtype.
+    # The user is added to the `input` group below so aequalyn-gestures can
+    # read /dev/input. Older bundles without this list still install labwc.
+    if [[ -f "$AEQUALYN_ROOT/packages/compositor-labwc.packages" ]]; then
+        PKGS+=($(read_list "$AEQUALYN_ROOT/packages/compositor-labwc.packages"))
+    else
+        PKGS+=(labwc libinput)
+    fi
 else
     PKGS+=($(read_list "$AEQUALYN_ROOT/packages/desktop.packages"))
+    PKGS+=(labwc libinput)
 fi
 
 # Hardware conditionals (L1 detection, no AI).
@@ -667,8 +676,15 @@ OSR
 ln -sf ../usr/lib/os-release /etc/os-release
 
 echo "root:$PWHASH" | chpasswd -e
-useradd -m -G wheel -s /bin/bash "$USERNAME"
+# `input` group: read access to /dev/input/event*. The labwc variant's
+# aequalyn-gestures reads touchpad events through libinput for 3-finger swipe
+# workspace switching; without membership it silently does nothing.
+# groupadd -f: base may already provide it (systemd sysusers); never fail.
+groupadd -f input
+useradd -m -G wheel,input -s /bin/bash "$USERNAME"
 echo "$USERNAME:$PWHASH" | chpasswd -e
+# Belt and braces (e.g. a pre-existing user object in a re-run): add explicitly.
+usermod -aG input "$USERNAME"
 sed -i '/^# %wheel ALL=(ALL:ALL) ALL$/s/^# //' /etc/sudoers
 
 # Raise the pam_faillock retry limit from the default 3 to 10 for the
@@ -972,7 +988,7 @@ else
     printf '/home/%s/Pictures/Wallpapers/beach.jpg' "$USERNAME"
 fi > "/mnt/home/$USERNAME/.config/quickshell/wallpaper.conf"
 if [[ -f "$AEQUALYN_ROOT/themes/aequalyn/theme.json" ]]; then
-    for _qs in quickshell quickshell-niri; do
+    for _qs in quickshell quickshell-niri quickshell-labwc; do
         mkdir -p "/mnt/home/$USERNAME/.config/$_qs/theme-switcher"
         printf '%s' "$(cat /mnt/home/$USERNAME/.config/quickshell/wallpaper.conf)" \
             > "/mnt/home/$USERNAME/.config/$_qs/wallpaper.conf"
@@ -1010,7 +1026,14 @@ chmod 755 /mnt/usr/share/aequalyn /mnt/etc/aequalyn 2>/dev/null || true
 cp -a "$AEQUALYN_ROOT/." /mnt/usr/share/aequalyn/
 # Fail loudly rather than reporting a successful install with no desktop tree.
 for required in install.sh bin/aequalyn-session bin/aequalyn-update installer/aequalyn-install \
-                shell/variants/niri/config/niri/aequalyn.kdl; do
+                shell/variants/niri/config/niri/aequalyn.kdl \
+                variants/labwc/assets/wayland-sessions/aequalyn-labwc.desktop \
+                variants/labwc/config/labwc/autostart \
+                variants/labwc/config/labwc/environment \
+                variants/labwc/config/labwc/menu.xml \
+                variants/labwc/bin/aequalyn-labwc-apply \
+                variants/labwc/bin/aequalyn-shell-labwc \
+                shell/variants/labwc/shell.qml; do
     [[ -e "/mnt/usr/share/aequalyn/$required" ]] \
         || abort "the Aequalyn tree was not copied: /usr/share/aequalyn/$required is missing"
 done
@@ -1048,6 +1071,48 @@ KDL
 else
     warn "niri config missing from the installed tree; the niri session may start unconfigured"
 fi
+
+# The labwc compositor config is part of the user's ~/.config/labwc. aequalyn/
+# install.sh stages it from the core tree; re-stage from the installed tree so
+# nothing depends on which install.sh the ISO bundled. Never clobber edits.
+LABWC_SRC=/mnt/usr/share/aequalyn/variants/labwc/config/labwc
+LABWC_DST="/mnt/home/$USERNAME/.config/labwc"
+if [[ -d "$LABWC_SRC" ]]; then
+    mkdir -p "$LABWC_DST"
+    for f in autostart environment menu.xml; do
+        [[ -f "$LABWC_SRC/$f" ]] || continue
+        if [[ ! -f "$LABWC_DST/$f" ]]; then
+            cp -a "$LABWC_SRC/$f" "$LABWC_DST/$f"
+        fi
+    done
+    # rc.xml is generated by aequalyn-labwc-apply at session start; never shipped.
+    [[ -x "$LABWC_DST/autostart" ]] || chmod 755 "$LABWC_DST/autostart" 2>/dev/null || true
+    chown -R "$UID_T:$GID_T" "$LABWC_DST" 2>/dev/null || true
+    for required in autostart environment menu.xml; do
+        [[ -e "$LABWC_DST/$required" ]] \
+            || abort "the labwc config was not copied: ~/.config/labwc/$required is missing"
+    done
+    ok "labwc config staged into the installed user's ~/.config/labwc"
+else
+    warn "labwc config missing from the installed tree; the labwc session may start unconfigured"
+fi
+
+# The labwc variant's helper scripts (aequalyn-gestures, aequalyn-labwc-apply,
+# aequalyn-labwc-workspace(s), aequalyn-shell-labwc, aequalyn-idle-labwc, ...)
+# live under variants/labwc/bin; make sure they reached the user's PATH dir.
+if [[ -d /mnt/usr/share/aequalyn/variants/labwc/bin ]]; then
+    mkdir -p "/mnt/home/$USERNAME/.local/bin"
+    for f in /mnt/usr/share/aequalyn/variants/labwc/bin/*; do
+        [[ -f "$f" ]] || continue
+        _n=$(basename "$f")
+        cp -f "$f" "/mnt/home/$USERNAME/.local/bin/.$_n.new"
+        mv -f "/mnt/home/$USERNAME/.local/bin/.$_n.new" "/mnt/home/$USERNAME/.local/bin/$_n"
+        chmod 755 "/mnt/home/$USERNAME/.local/bin/$_n" 2>/dev/null || true
+        chown -h "$UID_T:$GID_T" "/mnt/home/$USERNAME/.local/bin/$_n" 2>/dev/null || true
+    done
+    ok "labwc variant helpers staged into ~/.local/bin"
+fi
+
 # Make /usr/share/aequalyn a git repo tracking GitHub so aequalyn-update can
 # pull updates later. remote add is local (no network), so offline installs
 # still work; aequalyn-update fetches when the user runs it online.
@@ -1161,6 +1226,19 @@ for f in "$AEQUALYN_ROOT"/bin/aequalyn-*; do
     [[ -f "$f" ]] || continue
     install -m 0755 "$f" "/mnt/usr/local/bin/$(basename "$f")"
 done
+# The labwc variant's helper scripts (aequalyn-gestures, aequalyn-labwc-apply,
+# aequalyn-labwc-theme, aequalyn-labwc-monitors, aequalyn-labwc-workspace(s),
+# aequalyn-labwc-binds, aequalyn-shell-labwc, aequalyn-idle-labwc,
+# aequalyn-universal, ...) live under variants/labwc/bin, not bin/. The labwc
+# shell calls several by absolute /usr/local/bin/ path (aequalyn-labwc-theme,
+# aequalyn-labwc-monitors, ...), so install them there too (and ~/.local/bin
+# above). Variant namespaces are shared; names are unique across variants.
+if [[ -d "$AEQUALYN_ROOT/variants/labwc/bin" ]]; then
+    for f in "$AEQUALYN_ROOT"/variants/labwc/bin/*; do
+        [[ -f "$f" ]] || continue
+        install -m 0755 "$f" "/mnt/usr/local/bin/$(basename "$f")"
+    done
+fi
 # aequalyn-provision-user lives in bin/, not installer/.
 if [[ -f "$AEQUALYN_ROOT/bin/aequalyn-provision-user" ]]; then
     cp "$AEQUALYN_ROOT/bin/aequalyn-provision-user" "/mnt/usr/local/bin/aequalyn-provision-user"
@@ -1302,6 +1380,16 @@ for entry in aequalyn aequalyn-niri; do
     src=$AEQUALYN_ROOT/assets/wayland-sessions/$entry.desktop
     [[ -f $src ]] && install -Dm644 "$src" "/mnt/usr/share/wayland-sessions/$entry.desktop"
 done
+# labwc session entry: the greeter offers "Aequalyn (labwc)" on every install.
+# The desktop file ships inside the labwc variant; install it onto the target.
+_labwc_session=$AEQUALYN_ROOT/variants/labwc/assets/wayland-sessions/aequalyn-labwc.desktop
+if [[ -f $_labwc_session ]]; then
+    install -Dm644 "$_labwc_session" /mnt/usr/share/wayland-sessions/aequalyn-labwc.desktop
+    mkdir -p /mnt/etc/wayland-sessions
+    install -Dm644 "$_labwc_session" /mnt/etc/wayland-sessions/aequalyn-labwc.desktop
+else
+    warn "labwc session entry missing from the tree; the labwc session will not be offered"
+fi
 # Hyprland's own session file runs start-hyprland, which aborts on SIGTERM at
 # log out or shutdown. Point it at Hyprland itself, and keep it so when the
 # hyprland package is upgraded.
@@ -1324,6 +1412,7 @@ EOF
 SDDM_SESSION=hyprland
 case $COMPOSITOR in
     niri)     SDDM_SESSION=aequalyn-niri ;;
+    labwc)    SDDM_SESSION=aequalyn-labwc ;;
     both)     SDDM_SESSION=aequalyn ;;
     *)        [[ -f /mnt/usr/share/wayland-sessions/aequalyn.desktop ]] && SDDM_SESSION=aequalyn ;;
 esac
