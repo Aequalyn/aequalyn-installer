@@ -1393,10 +1393,14 @@ PY
 # without the greeter, and Relogin stays off so a desktop that cannot start
 # lands on the greeter instead of looping. Hyprland's own session file is the
 # fallback when the Aequalyn one is missing.
-for entry in aequalyn aequalyn-niri; do
+for entry in aequalyn aequalyn-niri aequalyn-gaming; do
     src=$AEQUALYN_ROOT/assets/wayland-sessions/$entry.desktop
     [[ -f $src ]] && install -Dm644 "$src" "/mnt/usr/share/wayland-sessions/$entry.desktop"
 done
+# Aequalyn Gaming: the controller's buttons become keys in the console, through a
+# virtual keyboard the user at the seat may create (bin/aequalyn-pad).
+_pad_rule=$AEQUALYN_ROOT/assets/udev/71-aequalyn-pad.rules
+[[ -f $_pad_rule ]] && install -Dm644 "$_pad_rule" /mnt/etc/udev/rules.d/71-aequalyn-pad.rules
 # labwc session entry: the greeter offers "Aequalyn (labwc)" on every install.
 # The desktop file ships inside the labwc variant; install it onto the target.
 _labwc_session=$AEQUALYN_ROOT/variants/labwc/assets/wayland-sessions/aequalyn-labwc.desktop
