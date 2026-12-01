@@ -582,21 +582,23 @@ if [[ $OFFLINE -eq 1 ]]; then
     cp "$PACMAN_CONF" /mnt/etc/pacman-offline.conf
 fi
 
-# Pre-built AUR packages (Limine snapshot stack) baked into the ISO's offline
-# repo: stage them in the target so the chroot can install them with pacman -U,
-# giving offline installs working snapshot boot entries. They are installed
-# after mkinitcpio so their hooks reuse the finished initramfs.
+# Pre-built AUR packages baked into the ISO's offline repo: stage them in the
+# target so the chroot can install them with pacman -U. The Limine snapshot
+# stack is boot-critical and gives offline installs working snapshot boot
+# entries; yay-bin is the AUR client the Store's AUR route depends on, so it
+# must be present after install rather than built on demand. They are installed
+# after mkinitcpio so the Limine hooks reuse the finished initramfs.
 mkdir -p /mnt/var/cache/aequalyn-aur
 AUR_BAKED=0
-for p in limine-mkinitcpio-hook limine-snapper-sync; do
+for p in limine-mkinitcpio-hook limine-snapper-sync yay-bin; do
     for f in "$OFFLINE_REPO/$p"-*.pkg.tar.zst; do
         [[ -f "$f" ]] || continue
         cp -f "$f" /mnt/var/cache/aequalyn-aur/
         AUR_BAKED=1
     done
 done
-(( AUR_BAKED )) && ok "staged Limine snapshot packages for the chroot" \
-    || info "Limine snapshot packages will be built from AUR on first boot"
+(( AUR_BAKED )) && ok "staged AUR packages (Limine snapshot stack + yay) for the chroot" \
+    || info "AUR packages will be built from the AUR on first boot"
 
 # Aequalyn's own packages (packages/local.packages: mpvpaper, ddwriter, nudu) are
 # not in the Arch repositories: the ISO carries them prebuilt in its offline
@@ -812,9 +814,10 @@ else
   limine bios-install "$DISK"
 fi
 
-# Install the pre-built Limine snapshot stack from the ISO's offline repo. Its
-# hooks generate /boot/limine.conf and the kernel entries themselves; the entry
-# name comes from PRETTY_NAME ("Aequalyn Linux"), matching TARGET_OS_NAME below.
+# Install the pre-built AUR packages staged from the ISO's offline repo: the
+# Limine snapshot stack (its hooks generate /boot/limine.conf and the kernel
+# entries; the entry name comes from PRETTY_NAME, "Aequalyn Linux") plus
+# yay-bin, the AUR client the Store's AUR route depends on.
 if compgen -G '/var/cache/aequalyn-aur/*.pkg.tar.zst' >/dev/null; then
   pacman -U --noconfirm /var/cache/aequalyn-aur/*.pkg.tar.zst >/dev/null 2>&1 || true
 fi

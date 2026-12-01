@@ -19,7 +19,9 @@ system. Treat the config and the environment as trusted only when you control th
   `EDITOR`, `PATH` influence script/binary resolution and write locations.
 - **Weak/unverified package trust.** Offline mode uses `SigLevel = Never`; bundled repo
   and optional AUR builds are not signature-pinned. `aequalyn-update` hard-resets to
-  GitHub `FETCH_HEAD` without verification.
+  GitHub `FETCH_HEAD` without verification. `yay-bin` is shipped in the offline repo
+  and installed during setup by default, so an AUR client is always present; any
+  package later installed through `yay` is still an unverified AUR build.
 - **Auto-login.** Installed system enables SDDM autologin for the created user. On a disk
   that is not encrypted the session locks itself at once (`aequalyn-session-start`), so
   turning the machine on does not open the desktop.
