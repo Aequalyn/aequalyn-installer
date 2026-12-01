@@ -990,17 +990,31 @@ if [[ -f "$AEQUALYN_ROOT/themes/aequalyn/backgrounds/1-night-aequalyn.jpg" ]]; t
 else
     printf '/home/%s/Pictures/Wallpapers/beach.jpg' "$USERNAME"
 fi > "/mnt/home/$USERNAME/.config/quickshell/wallpaper.conf"
+# Shared theme/wallpaper state: one source of truth per user, with the variant
+# shells linked to it through relative links that survive the /mnt -> / reboot.
+mkdir -p "/mnt/home/$USERNAME/.config/aequalyn"
+printf 'theme:aequalyn' > "/mnt/home/$USERNAME/.config/aequalyn/theme.conf"
+chown "$UID_T:$GID_T" "/mnt/home/$USERNAME/.config/aequalyn/theme.conf" 2>/dev/null || true
 if [[ -f "$AEQUALYN_ROOT/themes/aequalyn/theme.json" ]]; then
     for _qs in quickshell quickshell-niri quickshell-labwc; do
         mkdir -p "/mnt/home/$USERNAME/.config/$_qs/theme-switcher"
-        printf '%s' "$(cat /mnt/home/$USERNAME/.config/quickshell/wallpaper.conf)" \
-            > "/mnt/home/$USERNAME/.config/$_qs/wallpaper.conf"
-        printf 'theme:aequalyn' > "/mnt/home/$USERNAME/.config/$_qs/theme.conf"
-        chown "$UID_T:$GID_T" "/mnt/home/$USERNAME/.config/$_qs/theme.conf" \
-            "/mnt/home/$USERNAME/.config/$_qs/wallpaper.conf"
+        if [[ "$_qs" != "quickshell" ]]; then
+            ln -sfn "../quickshell/wallpaper.conf" "/mnt/home/$USERNAME/.config/$_qs/wallpaper.conf"
+            ln -sfn "../quickshell/theme-switcher/wallpaper-theme.json" "/mnt/home/$USERNAME/.config/$_qs/theme-switcher/wallpaper-theme.json"
+        fi
+        ln -sfn "../aequalyn/theme.conf" "/mnt/home/$USERNAME/.config/$_qs/theme.conf"
+        chown -h "$UID_T:$GID_T" "/mnt/home/$USERNAME/.config/$_qs/theme.conf" \
+            "/mnt/home/$USERNAME/.config/$_qs/wallpaper.conf" 2>/dev/null || true
     done
 fi
-chown "$UID_T:$GID_T" "/mnt/home/$USERNAME/.config/quickshell/wallpaper.conf"
+chown "$UID_T:$GID_T" "/mnt/home/$USERNAME/.config/quickshell/wallpaper.conf" 2>/dev/null || true
+
+# GParted launcher must never carry an installer mount path.
+_gd="/mnt/home/$USERNAME/.local/share/applications/gparted.desktop"
+if [[ -f "$_gd" ]]; then
+    sed -i "s|^Exec=.*aequalyn-gparted.*|Exec=/bin/sh -c 'exec \"\$HOME/.local/bin/aequalyn-gparted\"'|" "$_gd"
+    chown "$UID_T:$GID_T" "$_gd" 2>/dev/null || true
+fi
  
 # Make sure the installed user actually has the shipped themes (light and dark
 # variants included) available, and that the active theme link points at the
