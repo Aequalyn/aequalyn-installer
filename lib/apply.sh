@@ -227,6 +227,9 @@ else
     PKGS+=($(read_list "$AEQUALYN_ROOT/packages/desktop.packages"))
     PKGS+=(labwc libinput)
 fi
+# labwc's Screens (Super + O) read and set the outputs through wlr-randr, whatever the
+# bundle's lists say
+PKGS+=(wlr-randr)
 
 # Hardware conditionals (L1 detection, no AI).
 # aequalyn-detect --shell also emits MODE/ENCRYPT/PROFILES/BROWSER/FLATPAK
