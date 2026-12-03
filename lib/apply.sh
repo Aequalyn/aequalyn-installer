@@ -1227,7 +1227,7 @@ if [[ -x "/mnt$FM_REL" ]]; then
 fi
 
 cp "$CONFIG" /mnt/etc/aequalyn/install.toml
-printf 'Aequalyn %s\n' "$(cat "$AEQUALYN_ROOT/VERSION" 2>/dev/null || echo 0.1.0)" > /mnt/etc/aequalyn/release
+printf 'Aequalyn %s\n' "$(cat "$AEQUALYN_ROOT/VERSION" 2>/dev/null || echo 0.0)" > /mnt/etc/aequalyn/release
 
 # Installer tools live in /usr/local/bin on the target so the installed user can
 # run aequalyn-install / aequalyn-update / aequalyn-detect / aequalyn-repair
