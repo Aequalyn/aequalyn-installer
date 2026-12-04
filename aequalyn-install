@@ -83,22 +83,31 @@ if [[ -z "${DISPLAY:-}" ]]; then
     done
 fi
 
-# While the wizard is filled in, read the bundled packages once, so the install takes them
-# from memory instead of the USB stick (they sit in its compressed live image). At idle disk
-# and CPU priority, so the wizard never waits on it, once per boot, and only when they fit
-# well within free memory: that cache is the first thing the kernel takes back when needed.
-prefetch_offline_repo() {
-    local repo=/var/cache/offline-repo mark=/run/aequalyn-install-prefetch size avail
-    [[ -d $repo && ! -e $mark ]] || return 0
-    size=$(du -sk "$repo" /var/cache/aequalyn-aur /var/cache/aequalyn-local 2>/dev/null | awk '{s+=$1} END {print s+0}' || true)
+# While the wizard is filled in, read what the install copies off the USB stick once, so it
+# comes from memory instead (it sits in the stick's compressed live image): the bundled
+# packages first, which pacstrap needs first, then the login screens' themes (close to 1 GB)
+# and their fonts. At idle disk and CPU priority, so the wizard never waits on it, once per
+# boot, and each part only while it fits in half the free memory: that cache is the first
+# thing the kernel takes back when anything needs the room.
+prefetch_install_media() {
+    local mark=/run/aequalyn-install-prefetch avail budget dir size list=()
+    [[ ! -e $mark ]] || return 0
     avail=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo 2>/dev/null || true)
-    [[ $size =~ ^[0-9]+$ && $avail =~ ^[0-9]+$ ]] && (( size > 0 && size * 2 < avail )) || return 0
+    [[ $avail =~ ^[0-9]+$ ]] || return 0
+    budget=$(( avail / 2 ))
+    for dir in /var/cache/offline-repo /var/cache/aequalyn-aur /var/cache/aequalyn-local \
+               /usr/share/sddm/themes /usr/share/fonts/qylock; do
+        [[ -d $dir ]] || continue
+        size=$(du -sk "$dir" 2>/dev/null | awk '{print $1+0}' || true)
+        [[ $size =~ ^[0-9]+$ ]] || continue
+        if (( size > 0 && size <= budget )); then list+=("$dir"); budget=$(( budget - size )); fi
+    done
+    (( ${#list[@]} )) || return 0
     : > "$mark" 2>/dev/null || return 0
-    setsid -f nice -n 19 ionice -c3 sh -c \
-        'find /var/cache/offline-repo /var/cache/aequalyn-aur /var/cache/aequalyn-local -type f -name "*.pkg.tar.*" -exec cat {} + >/dev/null 2>&1' \
+    setsid -f nice -n 19 ionice -c3 sh -c 'find "$@" -type f -exec cat {} + >/dev/null 2>&1' sh "${list[@]}" \
         </dev/null >/dev/null 2>&1 || true
 }
-prefetch_offline_repo
+prefetch_install_media
 
 # Graphical installer.
 if command -v quickshell >/dev/null 2>&1; then
