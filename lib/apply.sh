@@ -17,8 +17,11 @@ if [[ "${AEQUALYN_TEE_LOG:-0}" == "1" && -n "$LOGFILE" ]]; then
     mkdir -p "$(dirname "$LOGFILE")" 2>/dev/null || true
     exec > >(tee -a "$LOGFILE") 2>&1
 fi
-info() { printf '\033[0;34m  INFO\033[0m    %s\n' "$*"; }
-ok()   { printf '\033[0;32m  OK\033[0m      %s\n' "$*"; }
+# every INFO and OK line ends with the time since the start, so each install's log shows
+# where its time went
+since() { printf '%d:%02d' $((SECONDS / 60)) $((SECONDS % 60)); }
+info() { printf '\033[0;34m  INFO\033[0m    %s  \033[2m%s\033[0m\n' "$*" "$(since)"; }
+ok()   { printf '\033[0;32m  OK\033[0m      %s  \033[2m%s\033[0m\n' "$*" "$(since)"; }
 warn() { printf '\033[1;33m  WARN\033[0m    %s\n' "$*"; }
 abort(){ printf '\033[0;31m  ABORT\033[0m   %s\n' "$*"; exit 1; }
 trap 'printf "\n\033[0;31m  INSTALL FAILED\033[0m  lib/apply.sh line %s: %s\n  The system is NOT bootable. Log: %s\n" "$LINENO" "$BASH_COMMAND" "$LOGFILE"' ERR
@@ -341,8 +344,25 @@ else
     # one name the mirrors do not know (renamed, gone) must not end the whole install
     FILTERED=()
     pacman -Sy >/dev/null 2>&1 || abort "the Arch mirrors could not be reached"
+    # every package and group name the mirrors have, in two calls: asking pacman once per name
+    # reloads the databases each time (171 names: 33 s one by one, 0.3 s at once). A name in
+    # neither, one that is only provided by another package, is still asked about on its own.
+    declare -A KNOWN=()
+    while read -r _repo _name _rest; do [[ -z ${_name:-} ]] || KNOWN[$_name]=1; done < <(pacman -Sl 2>/dev/null || true)
+    while read -r _group _rest; do [[ -z ${_group:-} ]] || KNOWN[$_group]=1; done < <(pacman -Sg 2>/dev/null || true)
+    MAYBE=()
     for p in $(printf '%s\n' "${PKGS[@]}" | grep -v '^$' | sort -u); do
-        if in_offline "$p" || pacman -Sp --print-format '%n' "$p" >/dev/null 2>&1; then
+        if in_offline "$p" || [[ -n ${KNOWN[$p]:-} ]]; then FILTERED+=("$p"); else MAYBE+=("$p"); fi
+    done
+    # the rest may still be provided by another package: pacman is asked about them side by
+    # side (only reading, so they never wait for each other)
+    declare -A PROVIDED=()
+    if (( ${#MAYBE[@]} )); then
+        while read -r p; do [[ -z $p ]] || PROVIDED[$p]=1; done < <(printf '%s\n' "${MAYBE[@]}" \
+            | xargs -r -P 8 -I{} sh -c 'pacman -Sp --print-format "%n" "$1" >/dev/null 2>&1 && printf "%s\n" "$1"' sh {} || true)
+    fi
+    for p in "${MAYBE[@]}"; do
+        if [[ -n ${PROVIDED[$p]:-} ]]; then
             FILTERED+=("$p")
         else
             warn "$p is not in the Arch repositories"
@@ -522,8 +542,39 @@ fi
 CMDLINE_FB=${CMDLINE/quiet splash /quiet }
 
 # ---------------------------------------------------------- pacstrap ---------
+# One initramfs build, not two. pacstrap's pacman reads hooks from this live system's
+# /etc/pacman.d/hooks (pacman never puts --root in front of a hook directory) and runs them
+# inside /mnt, so mkinitcpio's hook would build both images there from the stock
+# mkinitcpio.conf -- which setup.sh then changes and builds again. While pacstrap runs, a hook
+# of the same name here takes its place and does nothing; setup.sh runs mkinitcpio's own hook
+# script once, with the final config: the presets, the kernel into /boot and the images.
+# Removed again right after pacstrap (and at the next start, should a run stop half way).
+SKIP_INITCPIO=/etc/pacman.d/hooks/90-mkinitcpio-install.hook
+SKIP_MARK="# aequalyn-installer: no initramfs during pacstrap"
+skip_initcpio_off() {
+    if [[ -f $SKIP_INITCPIO ]] && grep -qxF "$SKIP_MARK" "$SKIP_INITCPIO"; then rm -f "$SKIP_INITCPIO"; fi
+    return 0
+}
+skip_initcpio_off
+if [[ ! -e $SKIP_INITCPIO ]]; then
+    mkdir -p "${SKIP_INITCPIO%/*}"
+    cat > "$SKIP_INITCPIO" <<HOOK
+$SKIP_MARK
+[Trigger]
+Type = Path
+Operation = Install
+Operation = Upgrade
+Target = usr/lib/modules/*/vmlinuz
+
+[Action]
+Description = Initramfs: built once the system is set up
+When = PostTransaction
+Exec = /usr/bin/true
+HOOK
+fi
 info "installing base system (${#PKGS[@]} packages) ..."
-pacstrap -C "$PACMAN_CONF" /mnt "${PKGS[@]}"
+pacstrap -C "$PACMAN_CONF" /mnt "${PKGS[@]}" || { skip_initcpio_off; abort "pacstrap failed"; }
+skip_initcpio_off
 genfstab -U /mnt >> /mnt/etc/fstab
 ok "base system installed"
 
@@ -753,11 +804,15 @@ fi
 # full-priority run can starve the QML installer's event loop (Quickshell shows
 # "Application Not Responding"). Run it at a low CPU/IO priority so the UI
 # keeps repainting; it takes slightly longer but the install is unattended.
+# What mkinitcpio's pacman hook does for a kernel, done here once (pacstrap skipped it): the
+# preset in /etc/mkinitcpio.d, the kernel into /boot and both images, with the config above.
 info "building initramfs (low priority, keeps the installer responsive) ..."
+KERNELS=$(find /usr/lib/modules -mindepth 2 -maxdepth 2 -name vmlinuz -printf 'usr/lib/modules/%P\n')
+[[ -n $KERNELS ]] || { echo "setup.sh: no kernel in /usr/lib/modules" >&2; exit 1; }
 if command -v ionice >/dev/null 2>&1; then
-    ionice -c2 -n7 nice -n 10 mkinitcpio -P
+    ( cd / && printf '%s\n' "$KERNELS" | ionice -c2 -n7 nice -n 10 /usr/share/libalpm/scripts/mkinitcpio install )
 else
-    nice -n 10 mkinitcpio -P
+    ( cd / && printf '%s\n' "$KERNELS" | nice -n 10 /usr/share/libalpm/scripts/mkinitcpio install )
 fi
 
 cat > /etc/systemd/zram-generator.conf <<'Z'
@@ -950,8 +1005,11 @@ ok "system configured"
 
 # ---------------------------------------------------------- Aequalyn files -------
 info "installing the Aequalyn desktop ..."
-UID_T=$(arch-chroot /mnt id -u "$USERNAME" 2>/dev/null || awk -F: -v u="$USERNAME" '$1==u{print $3; exit}' /mnt/etc/passwd 2>/dev/null || echo 1000)
-GID_T=$(arch-chroot /mnt id -g "$USERNAME" 2>/dev/null || awk -F: -v u="$USERNAME" '$1==u{print $4; exit}' /mnt/etc/passwd 2>/dev/null || echo 1000)
+# the user's ids, read from the installed passwd (no chroot round trip for each)
+UID_T=$(awk -F: -v u="$USERNAME" '$1==u{print $3; exit}' /mnt/etc/passwd 2>/dev/null || true)
+GID_T=$(awk -F: -v u="$USERNAME" '$1==u{print $4; exit}' /mnt/etc/passwd 2>/dev/null || true)
+[[ $UID_T =~ ^[0-9]+$ ]] || UID_T=1000
+[[ $GID_T =~ ^[0-9]+$ ]] || GID_T=1000
 mkdir -p "/mnt/home/$USERNAME"
 AEQUALYN_SEED_WEBAPPS="$SEED_WEBAPPS" AEQUALYN_WEBAPP_BROWSER="$BROWSER" \
     bash "$AEQUALYN_ROOT/install.sh" --target "/mnt/home/$USERNAME" --owner "$UID_T:$GID_T"
@@ -1313,8 +1371,13 @@ if [[ -f "$AEQUALYN_ROOT/assets/sddm/aequalyn/Aequalyn-Regular.ttf" ]]; then
     mkdir -p /mnt/usr/share/fonts/aequalyn
     cp -f "$AEQUALYN_ROOT/assets/sddm/aequalyn/Aequalyn-Regular.ttf" /mnt/usr/share/fonts/aequalyn/ 2>/dev/null || true
     cp -f "$AEQUALYN_ROOT/assets/fonts/"*.ttf /mnt/usr/share/fonts/aequalyn/ 2>/dev/null || true
-    fc-cache -f /mnt/usr/share/fonts 2>/dev/null || true
 fi
+# The fonts copied in above, cached where the installed system reads its cache: on the live
+# system the cache would land in the live /var/cache. Only these folders: pacstrap's fontconfig
+# hook has done the rest.
+_fontdirs=()
+for _d in /usr/share/fonts/aequalyn /usr/share/fonts/qylock; do if [[ -d /mnt$_d ]]; then _fontdirs+=("$_d"); fi; done
+if (( ${#_fontdirs[@]} )); then arch-chroot /mnt fc-cache "${_fontdirs[@]}" >/dev/null 2>&1 || true; fi
 # Plymouth boot splash theme is staged before the chroot, so the initramfs
 # carries it and the calibrated bar; re-copying it here would reset the
 # per-machine BOOT_SECONDS.
