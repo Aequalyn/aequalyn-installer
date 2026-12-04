@@ -326,6 +326,19 @@ case "$EDITOR" in
     *)    PKGS+=(nano) ;;
 esac
 
+# NVIDIA's open driver comes built for Arch's linux kernel (nvidia-open, rebuilt with every
+# kernel update), so nothing has to be compiled: nvidia-open-dkms builds it from source while
+# the system installs, about two of the install's minutes. The DKMS one stays when another
+# kernel is installed beside linux, which only DKMS builds for, or when the offline repo
+# does not carry the built one.
+has_pkg() { local p; for p in "${PKGS[@]}"; do [[ $p == "$1" ]] && return 0; done; return 1; }
+if has_pkg nvidia-open-dkms && ! has_pkg linux-lts && ! has_pkg linux-zen && ! has_pkg linux-hardened \
+   && ! has_pkg linux-rt && ! has_pkg linux-rt-lts && { [[ $OFFLINE -eq 0 ]] || in_offline nvidia-open; }; then
+    for i in "${!PKGS[@]}"; do if [[ ${PKGS[$i]} == nvidia-open-dkms ]]; then PKGS[$i]=nvidia-open; fi; done
+    GPU_PKGS=${GPU_PKGS/nvidia-open-dkms/nvidia-open}
+    ok "NVIDIA: the driver built for the linux kernel (nothing to compile)"
+fi
+
 # Drop packages not resolvable from the chosen source (offline repo may omit
 # some optional profile packages). Online installs let pacman report errors.
 if [[ $OFFLINE -eq 1 ]]; then
@@ -573,7 +586,7 @@ Exec = /usr/bin/true
 HOOK
 fi
 info "installing base system (${#PKGS[@]} packages) ..."
-pacstrap -C "$PACMAN_CONF" /mnt "${PKGS[@]}" || { skip_initcpio_off; abort "pacstrap failed"; }
+SNAP_PAC_SKIP=y pacstrap -C "$PACMAN_CONF" /mnt "${PKGS[@]}" || { skip_initcpio_off; abort "pacstrap failed"; }
 skip_initcpio_off
 genfstab -U /mnt >> /mnt/etc/fstab
 ok "base system installed"
@@ -691,6 +704,9 @@ KEYMAP="__KEYMAP__"
 USERNAME="__USERNAME__"
 ENCRYPT="__ENCRYPT__"
 EFINUM="__EFINUM__"
+# snap-pac would take a pre and a post snapshot around every pacman run below: a fresh system
+# would start with a row of snapshots of itself half installed, all in the boot menu
+export SNAP_PAC_SKIP=y
 FIRMWARE="__FIRMWARE__"
 DISK="__DISK__"
 CHAINLOAD="__CHAINLOAD__"
@@ -804,15 +820,31 @@ fi
 # full-priority run can starve the QML installer's event loop (Quickshell shows
 # "Application Not Responding"). Run it at a low CPU/IO priority so the UI
 # keeps repainting; it takes slightly longer but the install is unattended.
-# What mkinitcpio's pacman hook does for a kernel, done here once (pacstrap skipped it): the
-# preset in /etc/mkinitcpio.d, the kernel into /boot and both images, with the config above.
-info "building initramfs (low priority, keeps the installer responsive) ..."
-KERNELS=$(find /usr/lib/modules -mindepth 2 -maxdepth 2 -name vmlinuz -printf 'usr/lib/modules/%P\n')
-[[ -n $KERNELS ]] || { echo "setup.sh: no kernel in /usr/lib/modules" >&2; exit 1; }
-if command -v ionice >/dev/null 2>&1; then
-    ( cd / && printf '%s\n' "$KERNELS" | ionice -c2 -n7 nice -n 10 /usr/share/libalpm/scripts/mkinitcpio install )
-else
-    ( cd / && printf '%s\n' "$KERNELS" | nice -n 10 /usr/share/libalpm/scripts/mkinitcpio install )
+lowprio() { if command -v ionice >/dev/null 2>&1; then ionice -c2 -n7 nice -n 10 "$@"; else nice -n 10 "$@"; fi; }
+# The initramfs is built once. The kernel command line and Limine's settings go first (no
+# package owns either file): the Limine stack's mkinitcpio hook, which installs next, reads
+# them when it builds the image Limine boots and writes its kernel entries in the same run.
+install -d -m 755 /etc/kernel
+printf '%s\n' "$CMDLINE" > /etc/kernel/cmdline
+chmod 644 /etc/kernel/cmdline
+install -d -m 755 /etc/default
+printf 'TARGET_OS_NAME="Aequalyn Linux"\nESP_PATH="/boot"\n' > /etc/default/limine
+# The pre-built AUR packages staged from the ISO's offline repo: the Limine snapshot stack
+# (its hooks generate /boot/limine.conf and the kernel entries; the entry name comes from
+# PRETTY_NAME, "Aequalyn Linux") plus yay-bin, the AUR client the Store's AUR route depends on.
+LIMINE_STACK=0
+if compgen -G '/var/cache/aequalyn-aur/*.pkg.tar.zst' >/dev/null; then
+  info "installing the Limine boot stack and building initramfs (low priority, keeps the installer responsive) ..."
+  if lowprio pacman -U --noconfirm /var/cache/aequalyn-aur/*.pkg.tar.zst >/dev/null 2>&1; then LIMINE_STACK=1; fi
+fi
+# Without the stack, or should its build have left no image: mkinitcpio's own hook script, as
+# its pacman hook would have run it (pacstrap skipped it): the preset in /etc/mkinitcpio.d, the
+# kernel into /boot and the images, for the fallback menu below.
+if [[ $LIMINE_STACK == 0 || -z $(find /boot -mindepth 3 -maxdepth 3 -name initramfs -print -quit 2>/dev/null) ]]; then
+  info "building initramfs (low priority, keeps the installer responsive) ..."
+  KERNELS=$(find /usr/lib/modules -mindepth 2 -maxdepth 2 -name vmlinuz -printf 'usr/lib/modules/%P\n')
+  [[ -n $KERNELS ]] || { echo "setup.sh: no kernel in /usr/lib/modules" >&2; exit 1; }
+  ( cd / && printf '%s\n' "$KERNELS" | lowprio /usr/share/libalpm/scripts/mkinitcpio install )
 fi
 
 cat > /etc/systemd/zram-generator.conf <<'Z'
@@ -872,13 +904,6 @@ else
   limine bios-install "$DISK"
 fi
 
-# Install the pre-built AUR packages staged from the ISO's offline repo: the
-# Limine snapshot stack (its hooks generate /boot/limine.conf and the kernel
-# entries; the entry name comes from PRETTY_NAME, "Aequalyn Linux") plus
-# yay-bin, the AUR client the Store's AUR route depends on.
-if compgen -G '/var/cache/aequalyn-aur/*.pkg.tar.zst' >/dev/null; then
-  pacman -U --noconfirm /var/cache/aequalyn-aur/*.pkg.tar.zst >/dev/null 2>&1 || true
-fi
 # Aequalyn's own packages (mpvpaper, ddwriter, nudu), one at a time so one that
 # cannot install does not keep the others out.
 for f in /var/cache/aequalyn-local/*.pkg.tar.zst; do
@@ -890,8 +915,8 @@ for f in /var/cache/aequalyn-local/*.pkg.tar.zst; do
   fi
 done
 rm -rf /var/cache/aequalyn-local
-# Configure the tools after installing them so pacman cannot clobber the files.
-printf 'TARGET_OS_NAME="Aequalyn Linux"\nESP_PATH="/boot"\n' > /etc/default/limine
+# limine-snapper-sync.conf belongs to its package: configured after it is installed, so pacman
+# cannot clobber it (/etc/default/limine and /etc/kernel/cmdline were written before the build)
 if [[ -f /etc/limine-snapper-sync.conf ]]; then
   sed -i 's|^#\?TARGET_OS_NAME=.*|TARGET_OS_NAME="Aequalyn Linux"|' /etc/limine-snapper-sync.conf
   sed -i 's|^#\?ESP_PATH=.*|ESP_PATH="/boot"|' /etc/limine-snapper-sync.conf
@@ -899,23 +924,18 @@ else
   printf 'TARGET_OS_NAME="Aequalyn Linux"\nESP_PATH="/boot"\n' > /etc/limine-snapper-sync.conf
 fi
 
-# limine-entry-tool cannot create kernel entries without a command line, and
-# the chroot has no usable /proc/cmdline. Without this file it only adds the
-# "EFI fallback" chainload entry, which is what used to force the flat menu
-# below. Write it before asking the tool to regenerate the boot entries.
-install -d -m 755 /etc/kernel
-printf '%s\n' "$CMDLINE" > /etc/kernel/cmdline
-chmod 644 /etc/kernel/cmdline
 
 # Do not keep limine.conf under EFI/limine or EFI/BOOT: Limine's search order
 # can prefer those copies, while limine-entry-tool only updates
 # /boot/limine.conf, leaving stale kernel entries after every update.
 rm -f /boot/EFI/limine/limine.conf /boot/EFI/BOOT/limine.conf
 
-# The stack's mkinitcpio hook writes the kernel entries, but mkinitcpio already
-# ran above, so run limine-update once more now that the hook and the cmdline
-# are in place. This also refreshes the EFI binary and its fallback copy.
-if command -v limine-update >/dev/null 2>&1; then
+# The stack's hook wrote the kernel entries when it built the image (the command line was in
+# place): only the EFI binary and its fallback copy are refreshed, the half of limine-update
+# that does not build the initramfs again. Without entries, limine-update does both, as before.
+if grep -q 'protocol: linux' /boot/limine.conf 2>/dev/null && command -v limine-install >/dev/null 2>&1; then
+  limine-install --no-efi-register >/dev/null 2>&1 || true
+elif command -v limine-update >/dev/null 2>&1; then
   limine-update >/dev/null 2>&1 || true
 fi
 
@@ -1343,8 +1363,10 @@ if [[ -f "$AEQUALYN_ROOT/bin/aequalyn-sddm" ]]; then
     cp "$AEQUALYN_ROOT/bin/aequalyn-sddm" "/mnt/usr/local/bin/aequalyn-sddm"
 fi
 if [[ -d /usr/share/sddm/themes ]]; then
+    info "copying the login screens' themes ..."
     mkdir -p /mnt/usr/share/sddm/themes
     cp -r /usr/share/sddm/themes/. /mnt/usr/share/sddm/themes/ 2>/dev/null || true
+    ok "login screens' themes copied"
 fi
 # The default SDDM theme ships with Aequalyn (assets/sddm/aequalyn); copy it
 # from the bundled tree as well, so a fresh install always has the theme that
