@@ -74,6 +74,18 @@ pointing at the log instead.
 
 | ![](screenshots/12-failure-offline.png) |
 
+## What gets installed for the sessions
+
+Every install gets all four login entries — **Aequalyn** (Hyprland), **Aequalyn (niri)**,
+**Aequalyn (labwc)** and **Aequalyn Gaming** — with every compositor's packages, so the session
+can be changed at the login screen without reinstalling. `install.toml`'s `compositor`
+(`hyprland`, `niri` or `labwc`) only picks the one used when signing in automatically. The
+user is added to the `input` group, so labwc's touchpad gestures can read the touchpad, and a
+udev rule lets the user at the seat create the virtual keyboard through which Aequalyn
+Gaming's controller types. The **Gamer** profile adds Steam, Lutris, Wine, GameMode, MangoHud
+and Discord. What each session is like is in aequalyn's
+[docs/sessions.md](https://github.com/Aequalyn/aequalyn/blob/main/docs/sessions.md).
+
 ## The end of the wizard
 
 Once Install is pressed the wizard is committed -- the Close installer button
