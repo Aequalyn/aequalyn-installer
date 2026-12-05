@@ -479,7 +479,7 @@ elif [[ "$MODE" == "fullwipe" ]]; then
         [[ -n "$BIOS_GAP_END" ]] || abort "no free GPT gap for the BIOS Boot Partition"
         parted --script "$DISK" mkpart primary 34s "${BIOS_GAP_END}s"
         parted --script "$DISK" set 3 bios_grub on
-        parted --script "$DISK" name 3 "BIOS boot"
+        parted --script "$DISK" name 3 "'BIOS boot'"
         BIOS_NUM=3
     fi
     EFI_DEV=$(part_num "$DISK" 1); ROOT_DEV=$(part_num "$DISK" 2)

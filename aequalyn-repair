@@ -495,7 +495,7 @@ repair_bootloader() {
                     bios_part=$(parted -m "$SELECTED_DISK" unit s print 2>/dev/null \
                         | awk -F: '$2 == "34s" { print $1; exit }')
                     parted --script "$SELECTED_DISK" set "$bios_part" bios_grub on >/dev/null 2>&1 || true
-                    parted --script "$SELECTED_DISK" name "$bios_part" "BIOS boot" >/dev/null 2>&1 || true
+                    parted --script "$SELECTED_DISK" name "$bios_part" "'BIOS boot'" >/dev/null 2>&1 || true
                     partprobe "$SELECTED_DISK" 2>/dev/null || true
                     udevadm settle 2>/dev/null || true
                     print_success "Created a 1 MiB BIOS Boot Partition (partition $bios_part)"
