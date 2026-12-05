@@ -257,7 +257,8 @@ fi
 [[ "$BATTERY" == "yes" ]] && PKGS+=(tlp)
 
 # Virtual machines: the guest utilities give the VM clipboard, shared folders and
-# display resizing. VirtualBox has no GPU, so Hyprland gets software GL below.
+# display resizing. VirtualBox and VMware have no usable GPU, so Hyprland gets
+# software GL below.
 GUEST=""
 if command -v systemd-detect-virt >/dev/null 2>&1; then
     case "$(systemd-detect-virt --vm 2>/dev/null || true)" in
@@ -1067,14 +1068,14 @@ GID_T=$(awk -F: -v u="$USERNAME" '$1==u{print $4; exit}' /mnt/etc/passwd 2>/dev/
 mkdir -p "/mnt/home/$USERNAME"
 AEQUALYN_SEED_WEBAPPS="$SEED_WEBAPPS" AEQUALYN_WEBAPP_BROWSER="$BROWSER" \
     bash "$AEQUALYN_ROOT/install.sh" --target "/mnt/home/$USERNAME" --owner "$UID_T:$GID_T"
-# VirtualBox has no GPU: render Hyprland with software GL. install.sh just wrote
-# the config (fresh install), so append to its hyprland.lua; the final chown of
-# the home below keeps the file the user's.
-if [[ "$GUEST" == "vbox" ]]; then
+# VirtualBox and VMware guests have no usable GPU: render Hyprland with software
+# GL. install.sh just wrote the config (fresh install), so append to its
+# hyprland.lua; the final chown of the home below keeps the file the user's.
+if [[ -n "$GUEST" ]]; then
     HYPR_LUA="/mnt/home/$USERNAME/.config/hypr/hyprland.lua"
     if [[ -f "$HYPR_LUA" ]] && ! grep -qF 'hl.env("LIBGL_ALWAYS_SOFTWARE", "1")' "$HYPR_LUA"; then
-        printf '\n-- VirtualBox guest: no GPU, render with software GL\nhl.env("LIBGL_ALWAYS_SOFTWARE", "1")\n' >> "$HYPR_LUA"
-        ok "Hyprland: software GL for the VirtualBox guest"
+        printf '\n-- VM guest: no GPU, render with software GL\nhl.env("LIBGL_ALWAYS_SOFTWARE", "1")\n' >> "$HYPR_LUA"
+        ok "Hyprland: software GL for the $GUEST guest"
     fi
 fi
 # Every command script shipped in the installed shell trees belongs on the
