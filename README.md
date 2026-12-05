@@ -42,7 +42,9 @@ ESP size; then the profiles (minimal, always there, and casual, developer, creat
 gamer, student, work and AI, any of them together), the browser, the terminal editor,
 the extras (web apps, Flatpak, login screen themes) and the package source, which
 proposes the bundled offline repository when there is no internet. The ISO bundles the
-base system: what the profiles add comes from the internet.
+base system: what the profiles add comes from the internet. On a machine started in
+legacy BIOS mode (GNOME Boxes' default) only the full-disk install is offered, and it adds
+a 1 MiB BIOS boot partition for Limine.
 
 | ![](screenshots/03-disk.png) | ![](screenshots/04-packages.png) |
 
