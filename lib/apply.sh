@@ -256,6 +256,28 @@ if [[ "$GPU_PKGS" == *nvidia* && "$GPU_PKGS" == *mesa* ]]; then
 fi
 [[ "$BATTERY" == "yes" ]] && PKGS+=(tlp)
 
+# Virtual machines: the guest utilities give the VM clipboard, shared folders and
+# display resizing. VirtualBox has no GPU, so Hyprland gets software GL below.
+GUEST=""
+if command -v systemd-detect-virt >/dev/null 2>&1; then
+    case "$(systemd-detect-virt --vm 2>/dev/null || true)" in
+        oracle) GUEST=vbox ;;
+        vmware) GUEST=vmware ;;
+    esac
+fi
+if [[ -z "$GUEST" ]]; then
+    if grep -qi virtualbox /sys/class/dmi/id/product_name /sys/class/dmi/id/sys_vendor 2>/dev/null; then
+        GUEST=vbox
+    elif grep -qi vmware /sys/class/dmi/id/product_name /sys/class/dmi/id/sys_vendor 2>/dev/null; then
+        GUEST=vmware
+    fi
+fi
+case "$GUEST" in
+    vbox)   PKGS+=(virtualbox-guest-utils) ;;
+    vmware) PKGS+=(open-vm-tools gtkmm3 libxtst) ;;
+esac
+[[ -n "$GUEST" ]] && info "virtual machine guest: $GUEST"
+
 # Profiles (cumulative, deduplicated later)
 PKGS+=($(read_list "$AEQUALYN_ROOT/packages/profiles/minimal.packages"))
 for p in $PROFILES; do
@@ -1023,6 +1045,18 @@ arch-chroot /mnt /setup.sh
 rm -f /mnt/setup.sh
 ok "system configured"
 
+# VM guest services (their units come with the guest packages installed above).
+case "$GUEST" in
+    vbox)
+        arch-chroot /mnt systemctl enable vboxservice.service 2>/dev/null \
+            || warn "could not enable vboxservice.service"
+        ;;
+    vmware)
+        arch-chroot /mnt systemctl enable vmtoolsd.service vmware-vmblock-fuse.service 2>/dev/null \
+            || warn "could not enable the VMware guest services"
+        ;;
+esac
+
 # ---------------------------------------------------------- Aequalyn files -------
 info "installing the Aequalyn desktop ..."
 # the user's ids, read from the installed passwd (no chroot round trip for each)
@@ -1033,6 +1067,16 @@ GID_T=$(awk -F: -v u="$USERNAME" '$1==u{print $4; exit}' /mnt/etc/passwd 2>/dev/
 mkdir -p "/mnt/home/$USERNAME"
 AEQUALYN_SEED_WEBAPPS="$SEED_WEBAPPS" AEQUALYN_WEBAPP_BROWSER="$BROWSER" \
     bash "$AEQUALYN_ROOT/install.sh" --target "/mnt/home/$USERNAME" --owner "$UID_T:$GID_T"
+# VirtualBox has no GPU: render Hyprland with software GL. install.sh just wrote
+# the config (fresh install), so append to its hyprland.lua; the final chown of
+# the home below keeps the file the user's.
+if [[ "$GUEST" == "vbox" ]]; then
+    HYPR_LUA="/mnt/home/$USERNAME/.config/hypr/hyprland.lua"
+    if [[ -f "$HYPR_LUA" ]] && ! grep -qF 'hl.env("LIBGL_ALWAYS_SOFTWARE", "1")' "$HYPR_LUA"; then
+        printf '\n-- VirtualBox guest: no GPU, render with software GL\nhl.env("LIBGL_ALWAYS_SOFTWARE", "1")\n' >> "$HYPR_LUA"
+        ok "Hyprland: software GL for the VirtualBox guest"
+    fi
+fi
 # Every command script shipped in the installed shell trees belongs on the
 # user's PATH. ~/.local/bin is added to PATH for this user below (and by the
 # desktop wrapper), so link them ALL there with relative links that survive the
