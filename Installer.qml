@@ -1059,6 +1059,8 @@ Scope {
         id: geomView
         path: root.geomPath
         preload: true
+        // A first run has no saved geometry: that is not an error worth logging.
+        printErrors: false
         onLoaded: {
             const lines = (geomView.text() || "").trim().split("\n");
             for (let i = 0; i < lines.length; i++) {

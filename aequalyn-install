@@ -109,6 +109,17 @@ prefetch_install_media() {
 }
 prefetch_install_media
 
+# The wizard runs as root through sudo, which reset the session's environment:
+# in a VM it would try the virtual GPU on its own and can die on an invalid
+# Wayland buffer. Detect the VM here and draw the UI in software instead.
+vm=$(systemd-detect-virt --vm 2>/dev/null || true)
+if [[ $vm == oracle || $vm == vmware ]] \
+   || grep -qi virtualbox /sys/class/dmi/id/product_name /sys/class/dmi/id/sys_vendor 2>/dev/null \
+   || grep -qi vmware /sys/class/dmi/id/product_name /sys/class/dmi/id/sys_vendor 2>/dev/null; then
+    export LIBGL_ALWAYS_SOFTWARE=1
+    export QT_QUICK_BACKEND=software
+fi
+
 # Graphical installer.
 if command -v quickshell >/dev/null 2>&1; then
     exec quickshell -p "$SELF_DIR/shell.qml" "$@"
