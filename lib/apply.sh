@@ -442,6 +442,7 @@ if [[ "$CHAINLOAD_WINDOWS" == "true" && "$MODE" != "fullwipe" ]]; then
 fi
 
 ALIGN=$((1048576))
+BIOS_NUM=""
 if [[ "$MODE" == "manual" ]]; then
     [[ -n "$EFI_DEV_MANUAL" && -b "$EFI_DEV_MANUAL" ]] || abort "manual mode needs [disk].efi_device"
     [[ -n "$ROOT_DEV_MANUAL" && -b "$ROOT_DEV_MANUAL" ]] || abort "manual mode needs [disk].root_device"
@@ -469,6 +470,18 @@ elif [[ "$MODE" == "fullwipe" ]]; then
     parted --script "$DISK" mkpart primary btrfs "${EFI_MB}MiB" 100%
     parted --script "$DISK" name 2 "AEQUALYN_ROOT"
     EFI_NUM=1; ROOT_NUM=2
+    # Legacy BIOS: Limine's GPT stage 2 needs a BIOS Boot Partition (EF02).
+    # Take the GPT gap before partition 1 so the ESP/root offsets stay the
+    # same; it becomes partition 3.
+    if [[ "$FIRMWARE" == bios ]]; then
+        BIOS_GAP_END=$(parted -m "$DISK" unit s print free 2>/dev/null \
+            | awk -F: '$5 ~ /^free/ && $2 == "34s" { gsub(/s/,"",$3); print $3; exit }')
+        [[ -n "$BIOS_GAP_END" ]] || abort "no free GPT gap for the BIOS Boot Partition"
+        parted --script "$DISK" mkpart primary 34s "${BIOS_GAP_END}s"
+        parted --script "$DISK" set 3 bios_grub on
+        parted --script "$DISK" name 3 "BIOS boot"
+        BIOS_NUM=3
+    fi
     EFI_DEV=$(part_num "$DISK" 1); ROOT_DEV=$(part_num "$DISK" 2)
 elif [[ "$MODE" == "dualboot" ]]; then
     FREE=$(parted -m "$DISK" unit B print free 2>/dev/null | \
@@ -727,6 +740,7 @@ KEYMAP="__KEYMAP__"
 USERNAME="__USERNAME__"
 ENCRYPT="__ENCRYPT__"
 EFINUM="__EFINUM__"
+BIOSNUM="__BIOSNUM__"
 # snap-pac would take a pre and a post snapshot around every pacman run below: a fresh system
 # would start with a row of snapshots of itself half installed, all in the boot menu
 export SNAP_PAC_SKIP=y
@@ -921,10 +935,11 @@ if [[ "$FIRMWARE" == uefi ]]; then
   efibootmgr --create --disk "$DISK" --part "$EFINUM" \
     --label "Aequalyn (Limine)" --loader '\EFI\limine\BOOTX64.EFI' --unicode || true
 else
-  # Legacy BIOS: stage 1 in the MBR, stage 2 in the GPT gap before partition 1
-  # (it starts at 1 MiB), limine-bios.sys next to limine.conf on /boot.
+  # Legacy BIOS: stage 1 in the MBR, stage 2 in the BIOS Boot Partition
+  # (EF02, created above on the GPT layout), limine-bios.sys next to
+  # limine.conf on /boot.
   cp /usr/share/limine/limine-bios.sys /boot/
-  limine bios-install "$DISK"
+  limine bios-install "$DISK" "$BIOSNUM"
 fi
 
 # Aequalyn's own packages (mpvpaper, ddwriter, nudu), one at a time so one that
@@ -1036,7 +1051,7 @@ LOCALE_BASE=${LOCALE%%.*}
 PWHASH=$(printf '%s' "$PASSWORD" | openssl passwd -6 -stdin)
 printf "PWHASH='%s'\nLOCALE='%s'\nLANG_BASE='%s'\n" "$PWHASH" "$LOCALE" "$LOCALE_BASE" > /mnt/pwhash.env
 for kv in "TIMEZONE:$TIMEZONE" "HOSTNAME:$HOSTNAME" "KEYMAP:$KEYMAP" "USERNAME:$USERNAME" \
-          "ENCRYPT:$ENCRYPT" "EFINUM:$EFI_NUM" "FIRMWARE:$FIRMWARE" "DISK:$DISK" "CHAINLOAD:$CHAINLOAD_WINDOWS" \
+          "ENCRYPT:$ENCRYPT" "EFINUM:$EFI_NUM" "BIOSNUM:$BIOS_NUM" "FIRMWARE:$FIRMWARE" "DISK:$DISK" "CHAINLOAD:$CHAINLOAD_WINDOWS" \
           "CMDLINE:$CMDLINE" "CMDLINE_FB:$CMDLINE_FB" "GPU_PKGS:$GPU_PKGS" "FLATPAK:$FLATPAK"; do
     k=${kv%%:*}; v=${kv#*:}
     sed -i "s|__${k}__|${v}|g" /mnt/setup.sh

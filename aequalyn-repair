@@ -478,7 +478,35 @@ repair_bootloader() {
         fi
     else
         print_status "Reinstalling Limine for BIOS on $SELECTED_DISK..."
-        arch-chroot "$MOUNT_POINT" sh -c "cp /usr/share/limine/limine-bios.sys /boot/ && limine bios-install $SELECTED_DISK" \
+        # Limine's BIOS stage 2 needs a BIOS Boot Partition (EF02) on GPT.
+        # Older Aequalyn installs never created one, so limine failed with
+        # "Installing to a GPT device, but no BIOS boot partition specified
+        # or detected". Add it in the 1 MiB GPT gap when that space is free.
+        local bios_part=""
+        if [[ "$(lsblk -dno PTTYPE "$SELECTED_DISK" 2>/dev/null)" == gpt ]]; then
+            bios_part=$(parted -m "$SELECTED_DISK" unit s print 2>/dev/null \
+                | awk -F: '$7 ~ /bios_grub/ { gsub(/s/,"",$1); print $1; exit }')
+            if [[ -z "$bios_part" ]]; then
+                print_warning "No BIOS Boot Partition found; creating one in the GPT gap"
+                local gap_end=""
+                gap_end=$(parted -m "$SELECTED_DISK" unit s print free 2>/dev/null \
+                    | awk -F: '$5 ~ /^free/ && $2 == "34s" { gsub(/s/,"",$3); print $3; exit }')
+                if [[ -n "$gap_end" ]] && parted --script "$SELECTED_DISK" mkpart primary 34s "${gap_end}s" >/dev/null 2>&1; then
+                    bios_part=$(parted -m "$SELECTED_DISK" unit s print 2>/dev/null \
+                        | awk -F: '$2 == "34s" { print $1; exit }')
+                    parted --script "$SELECTED_DISK" set "$bios_part" bios_grub on >/dev/null 2>&1 || true
+                    parted --script "$SELECTED_DISK" name "$bios_part" "BIOS boot" >/dev/null 2>&1 || true
+                    partprobe "$SELECTED_DISK" 2>/dev/null || true
+                    udevadm settle 2>/dev/null || true
+                    print_success "Created a 1 MiB BIOS Boot Partition (partition $bios_part)"
+                else
+                    print_error "Could not create it: the space before the first partition is not free."
+                    print_error "Add a 1 MiB BIOS Boot Partition (EF02) with GParted, then run this again."
+                    return 1
+                fi
+            fi
+        fi
+        arch-chroot "$MOUNT_POINT" sh -c "cp /usr/share/limine/limine-bios.sys /boot/ && limine bios-install $SELECTED_DISK ${bios_part}" \
             || { print_error "limine bios-install failed"; return 1; }
         print_success "Limine reinstalled"
     fi
