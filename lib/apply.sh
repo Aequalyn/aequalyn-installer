@@ -1559,6 +1559,13 @@ if [[ -f $_labwc_session ]]; then
 else
     warn "labwc session entry missing from the tree; the labwc session will not be offered"
 fi
+# The greeter lists Aequalyn's sessions only: SDDM reads /usr/local/share before
+# /usr/share, so Hidden=true copies shadow the bare compositor entries (the
+# compositors stay usable from a TTY).
+for _hidden in "$AEQUALYN_ROOT"/assets/wayland-sessions/hidden/*.desktop; do
+    [[ -f $_hidden ]] || continue
+    install -Dm644 "$_hidden" "/mnt/usr/local/share/wayland-sessions/$(basename "$_hidden")"
+done
 # Hyprland's own session file runs start-hyprland, which aborts on SIGTERM at
 # log out or shutdown. Point it at Hyprland itself, and keep it so when the
 # hyprland package is upgraded.
