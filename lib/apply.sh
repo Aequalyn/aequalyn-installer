@@ -1005,7 +1005,7 @@ if [[ -d /boot/EFI/Microsoft && "$CHAINLOAD" == "true" ]] \
   cat >> /boot/limine.conf <<'WEOF'
 
 /Windows Boot Manager
-    protocol: chainload
+    protocol: efi
     path: boot():/EFI/Microsoft/Boot/bootmgfw.efi
 WEOF
 fi
