@@ -4,9 +4,41 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
+import "i18n/Translations.js" as I18n
 
 Scope {
     id: root
+    // ---- interface language -------------------------------------------------
+    // English is the default; the rest of the list is alphabetical. The choice
+    // is a UI preference of the person who started the installer, never part of
+    // install.toml and never written into the installed system.
+    property string language: "en"
+    readonly property string languageFile: (Quickshell.env("SUDO_USER")
+        ? "/home/" + Quickshell.env("SUDO_USER")
+        : (Quickshell.env("HOME") || "/root")) + "/.config/aequalyn/installer-language.conf"
+    function tr(key) { return I18n.translate(root.language, key) }
+    function setLanguage(code) {
+        if (!I18n.isLanguage(code) || code === root.language) return;
+        root.language = code;
+        langWriter.running = false;
+        langWriter.running = true;
+    }
+    Process {
+        id: langProbe
+        command: ["sh", "-c", "cat \"$1\" 2>/dev/null || true", "sh", root.languageFile]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const code = text.trim();
+                if (I18n.isLanguage(code)) root.language = code;
+            }
+        }
+    }
+    Process {
+        id: langWriter
+        command: ["sh", "-c", "mkdir -p \"$(dirname \"$1\")\" && printf '%s\\n' \"$2\" > \"$1\"",
+                 "sh", root.languageFile, root.language]
+    }
+
 
     // ---- colours: the Aequalyn palette, dark; while the desktop wears a light theme
     // (Aequalyn Day, or any theme whose theme.json says "variant": "light"), Aequalyn
@@ -60,15 +92,15 @@ Scope {
     property string logFile: root.isRoot ? "/root/aequalyn-install_qml.log" : (Quickshell.env("HOME") + "/aequalyn-install_qml.log")
 
     property int step: 0
-    readonly property var stepNames: ["Welcome", "Identity", "Disk", "Packages", "Aequalyn", "Review", "Finish"]
+    readonly property var stepNames: [root.tr("Welcome"), root.tr("Identity"), root.tr("Disk"), root.tr("Packages"), root.tr("Aequalyn"), root.tr("Review"), root.tr("Finish")]
     readonly property var stepDescriptions: [
-        "Hardware proposal and overview",
-        "Hostname, user, timezone, password",
-        "Target disk, mode, encryption",
-        "Profiles, browser, sources",
-        "Theme and GTK apps",
-        "Review install.toml and apply",
-        "Apply progress and log"
+        root.tr("Hardware proposal and overview"),
+        root.tr("Hostname, user, timezone, password"),
+        root.tr("Target disk, mode, encryption"),
+        root.tr("Profiles, browser, sources"),
+        root.tr("Theme and GTK apps"),
+        root.tr("Review install.toml and apply"),
+        root.tr("Apply progress and log")
     ]
     property var detect: ({})
     property var disks: []
@@ -99,13 +131,13 @@ Scope {
     // On top of the base system (the minimal list), which every install has. Any of them
     // together: what two share is installed once.
     readonly property var profileDefs: [
-        { key: "profCasual", id: "casual", title: "Casual", sub: "Discord, Telegram, VLC, photos, torrents, calculator, clocks, weather" },
-        { key: "profDev", id: "dev", title: "Developer", sub: "Neovim, Helix, Git, Node, Rust, Go, Python, Docker" },
-        { key: "profCreative", id: "creative", title: "Creator", sub: "GIMP, Inkscape, Krita, Blender, Kdenlive, OBS, Audacity" },
-        { key: "profGaming", id: "gaming", title: "Gamer", sub: "Steam, Lutris, Wine, GameMode, MangoHud, Discord" },
-        { key: "profStudent", id: "student", title: "Student", sub: "LibreOffice, Calibre, Xournal++, OBS" },
-        { key: "profWork", id: "work", title: "Work", sub: "LibreOffice, Thunderbird, Bitwarden, Signal, Tailscale, Syncthing" },
-        { key: "profAi", id: "ai", title: "AI", sub: "Ollama, llama.cpp and PyTorch" }
+        { key: "profCasual", id: "casual", title: root.tr("Casual"), sub: root.tr("Discord, Telegram, VLC, photos, torrents, calculator, clocks, weather") },
+        { key: "profDev", id: "dev", title: root.tr("Developer"), sub: root.tr("Neovim, Helix, Git, Node, Rust, Go, Python, Docker") },
+        { key: "profCreative", id: "creative", title: root.tr("Creator"), sub: root.tr("GIMP, Inkscape, Krita, Blender, Kdenlive, OBS, Audacity") },
+        { key: "profGaming", id: "gaming", title: root.tr("Gamer"), sub: root.tr("Steam, Lutris, Wine, GameMode, MangoHud, Discord") },
+        { key: "profStudent", id: "student", title: root.tr("Student"), sub: root.tr("LibreOffice, Calibre, Xournal++, OBS") },
+        { key: "profWork", id: "work", title: root.tr("Work"), sub: root.tr("LibreOffice, Thunderbird, Bitwarden, Signal, Tailscale, Syncthing") },
+        { key: "profAi", id: "ai", title: root.tr("AI"), sub: root.tr("Ollama, llama.cpp and PyTorch") }
     ]
 
     property string browser: "chromium"
@@ -159,9 +191,9 @@ Scope {
     readonly property string stepHint: {
         if (root.locked || root.step < 1 || root.step > 4) return "";
         if (root.step === 1 && !root.step1Valid)
-            return "Hostname, username, timezone and a matching password are required to continue.";
+            return root.tr("Hostname, username, timezone and a matching password are required to continue.");
         if (root.step === 2 && !root.step2Valid)
-            return "Select a target disk to continue.";
+            return root.tr("Select a target disk to continue.");
         return "";
     }
     property string statusText: ""
@@ -330,11 +362,11 @@ Scope {
     function startApply() {
         if (root.locked) return;
         if (root.password === "" || root.password !== root.passwordConfirm) {
-            root.statusText = "Passwords empty or do not match.";
+            root.statusText = root.tr("Passwords empty or do not match.");
             return;
         }
         if (root.selectedDisk === "") {
-            root.statusText = "No disk selected.";
+            root.statusText = root.tr("No disk selected.");
             return;
         }
         root.locked = true;
@@ -343,7 +375,7 @@ Scope {
         root.installFinished = false;
         root.installFailed = false;
         root.finishAcknowledged = false;
-        root.statusText = "Writing configuration...";
+        root.statusText = root.tr("Writing configuration...");
         root.writing = true;
         root.step = 6;
         // writeProc closes its own stdin after writing (that is how tee gets
@@ -377,13 +409,13 @@ Scope {
                         root.flatpak = root.detect.flatpak === true;
                     }
                 } catch (e) {
-                    root.statusText = "Detection failed: " + e;
+                    root.statusText = root.tr("Detection failed: ") + e;
                 }
             }
         }
         onExited: (code) => {
             root.detecting = false;
-            if (code !== 0) root.statusText = "Detection exited " + code;
+            if (code !== 0) root.statusText = root.tr("Detection exited ") + code;
             else root.statusText = "";
         }
     }
@@ -465,20 +497,20 @@ Scope {
                 try {
                     const d = JSON.parse(text || "{}");
                     root.applyImport(d);
-                    root.statusText = "Imported " + importProc.path;
+                    root.statusText = root.tr("Imported ") + importProc.path;
                 } catch (e) {
-                    root.statusText = "Import failed: " + e;
+                    root.statusText = root.tr("Import failed: ") + e;
                 }
             }
         }
-        stderr: StdioCollector { onStreamFinished: { if (text) root.statusText = "Import failed: " + text; } }
+        stderr: StdioCollector { onStreamFinished: { if (text) root.statusText = root.tr("Import failed: ") + text; } }
         onExited: (code) => { console.log("importProc exited", code, importProc.path); }
     }
 
     Process {
         id: zenityProc
         running: false
-        command: ["zenity", "--file-selection", "--title=Import install.toml", "--file-filter=*.toml *.TOML"]
+        command: ["zenity", "--file-selection", "--title=" + root.tr("Import install.toml"), "--file-filter=*.toml *.TOML"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const p = (text || "").trim();
@@ -507,7 +539,7 @@ Scope {
         onExited: (code) => {
             root.writing = false;
             if (code !== 0) {
-                root.statusText = "Failed to write config (exit " + code + ").";
+                root.statusText = root.tr("Failed to write config (exit ") + code + root.tr(").");
                 // Recoverable: let the user go back and try again.
                 root.locked = false;
                 return;
@@ -515,12 +547,12 @@ Scope {
             if (root.dryRun) {
                 // A dry run is a review aid, not an install: unlock, land back
                 // on the Review page and let the real Install be one click away.
-                root.statusText = "Dry run complete. Config written to " + root.configPath;
+                root.statusText = root.tr("Dry run complete. Config written to ") + root.configPath;
                 root.locked = false;
                 root.step = 5;
                 return;
             }
-            root.statusText = "Applying configuration...";
+            root.statusText = root.tr("Applying configuration...");
             root.applying = true;
             applyProc.running = true;
         }
@@ -538,14 +570,14 @@ Scope {
             root.flushLog();
             if (code === 0) {
                 root.installFinished = true;
-                root.statusText = "Installation complete. Log: " + root.logFile;
+                root.statusText = root.tr("Installation complete. Log: ") + root.logFile;
             } else {
                 root.installFailed = true;
                 // A failed install is recoverable: unlock the wizard so Back,
                 // the step bar and a retry all work, and re-probe the network
                 // to pick between the AI debug session and the offline page.
                 root.locked = false;
-                root.statusText = "Apply failed (exit " + code + "). See log: " + root.logFile;
+                root.statusText = root.tr("Apply failed (exit ") + code + root.tr("). See log: ") + root.logFile;
                 root.netChecking = true;
                 netProc.running = true;
             }
@@ -561,11 +593,12 @@ Scope {
             // if systemctl could not reboot, lift the splash again so the
             // error is visible in the installer window
             root.showSplash = false;
-            root.statusText = "Reboot failed (exit " + code + "). Reboot manually.";
+            root.statusText = root.tr("Reboot failed (exit ") + code + root.tr("). Reboot manually.");
         }
     }
 
     Component.onCompleted: {
+        langProbe.running = true;
         root.detecting = true;
         detectProc.running = true;
         tzListProc.running = true;
@@ -608,7 +641,7 @@ Scope {
     }
 
     function startDebug() {
-        root.statusText = "Preparing the AI debug session...";
+        root.statusText = root.tr("Preparing the AI debug session...");
         // same re-arm as in startApply(): debugSkillProc closes its own stdin
         // after writing, so a second Debug click needs it enabled again
         debugSkillProc.stdinEnabled = true;
@@ -625,10 +658,10 @@ Scope {
         onStarted: { write(root.debugSkillMd()); stdinEnabled = false; }
         onExited: (code) => {
             if (code !== 0) {
-                root.statusText = "Could not write the debug skill (exit " + code + ").";
+                root.statusText = root.tr("Could not write the debug skill (exit ") + code + root.tr(").");
                 return;
             }
-            root.statusText = "AI debug session opening in foot...";
+            root.statusText = root.tr("AI debug session opening in foot...");
             Quickshell.execDetached(["foot", "sh", "-lc",
                 "cd " + JSON.stringify(Quickshell.env("HOME")) + " && opencode --auto --prompt " +
                 JSON.stringify("The Aequalyn installation on this machine just failed. Load the @aequalyn-debug skill and follow it: read the install log, diagnose the failure, fix the installation and get it to the last step yourself. If you cannot fix it, explain exactly what went wrong and give me clear instructions to restart the installer and finish the install. For human help there is " + root.discordInvite + ".")]);
@@ -980,9 +1013,9 @@ Scope {
 
     // ways of installing, in words
     readonly property var modeOptions: [
-        { key: "fullwipe", label: "Whole disk", about: "Erases the disk you chose and installs Aequalyn as its only system." },
-        { key: "dualboot", label: "Next to Windows", about: "Keeps Windows and installs Aequalyn in the free space beside it." },
-        { key: "manual", label: "Manual", about: "Uses the partitions you prepared yourself; nothing else is changed." }
+        { key: "fullwipe", label: root.tr("Whole disk"), about: root.tr("Erases the disk you chose and installs Aequalyn as its only system.") },
+        { key: "dualboot", label: root.tr("Next to Windows"), about: root.tr("Keeps Windows and installs Aequalyn in the free space beside it.") },
+        { key: "manual", label: root.tr("Manual"), about: root.tr("Uses the partitions you prepared yourself; nothing else is changed.") }
     ]
     function modeLabel(m) { const o = root.modeOptions.find(x => x.key === m); return o ? o.label : m; }
     function cap(s) { s = String(s || ""); return s.charAt(0).toUpperCase() + s.slice(1); }
@@ -1027,8 +1060,8 @@ Scope {
     // ---- import dialog ----
     FileDialog {
         id: importDialog
-        title: "Import install.toml"
-        nameFilters: ["TOML files (*.toml)", "All files (*)"]
+        title: root.tr("Import install.toml")
+        nameFilters: [root.tr("TOML files (*.toml)"), root.tr("All files (*)")]
         onAccepted: {
             console.log("import accepted:", importDialog.selectedFile);
             const path = importDialog.selectedFile.toString().replace("file://", "");
@@ -1079,7 +1112,7 @@ Scope {
     // ---- UI ----
     FloatingWindow {
         id: win
-        title: "Aequalyn Installer"
+        title: root.tr("Aequalyn Installer")
         visible: true
         Component.onDestruction: root.saveGeom()
         // Closed from outside (Super+Q, the titlebar's close button): Quickshell
@@ -1140,10 +1173,10 @@ Scope {
                             Layout.preferredHeight: 30
                             Layout.preferredWidth: Math.round(30 * 728 / 179)
                             Layout.alignment: Qt.AlignVCenter
-                            Accessible.name: "Aequalyn"
+                            Accessible.name: root.tr("Aequalyn")
                         }
                         Text {
-                            text: "Installer"
+                            text: root.tr("Installer")
                             color: root.accent
                             font.pixelSize: 16
                             font.weight: Font.DemiBold
@@ -1156,21 +1189,31 @@ Scope {
                             Layout.fillWidth: true
                             Text {
                                 text: root.page === "install" ? root.stepNames[root.step]
-                                    : root.page === "repair" ? "Repair" : root.page === "manual" ? "Manual" : "Welcome"
+                                    : root.page === "repair" ? root.tr("Repair") : root.page === "manual" ? root.tr("Manual") : root.tr("Welcome")
                                 color: root.textPrimary
                                 font.pixelSize: 18
                                 font.weight: Font.DemiBold
                             }
                             Text {
                                 text: root.page === "install" ? root.stepDescriptions[root.step]
-                                    : root.page === "repair" ? "Fix an installed Aequalyn from the live system"
-                                    : root.page === "manual" ? "Aequalyn's README, as it ships on this ISO"
-                                    : "Install, repair, or read the manual first"
+                                    : root.page === "repair" ? root.tr("Fix an installed Aequalyn from the live system")
+                                    : root.page === "manual" ? root.tr("Aequalyn's README, as it ships on this ISO")
+                                    : root.tr("Install, repair, or read the manual first")
                                 color: root.textMuted
                                 font.pixelSize: 12
                                 elide: Text.ElideRight
                                 Layout.fillWidth: true
                             }
+                        }
+                        ComboBox {
+                            id: languageBox
+                            model: I18n.languages
+                            textRole: "name"
+                            currentIndex: I18n.indexOf(root.language)
+                            onActivated: (index) => root.setLanguage(I18n.languages[index].code)
+                            implicitWidth: 120
+                            Layout.alignment: Qt.AlignVCenter
+                            Accessible.name: root.tr("Language")
                         }
                         Text {
                             visible: root.page === "install"
@@ -1239,25 +1282,25 @@ Scope {
                             Layout.alignment: Qt.AlignTop
                             spacing: 14
                             Group {
-                                title: "Your computer"
-                                hint: root.detecting ? "Looking at your hardware…" : "What the installer found. Everything it proposes can be changed in the next steps."
-                                InfoRow { first: true; label: "Firmware"; value: String(root.detect.firmware || "—").toUpperCase() }
-                                InfoRow { label: "Processor"; value: ({ GenuineIntel: "Intel", AuthenticAMD: "AMD" })[root.detect.cpu_vendor] || root.detect.cpu_vendor || "—"; }
-                                InfoRow { label: "Graphics"; value: String(root.detect.gpu_vendors || "—").split(",").map(root.cap).join(", ") }
-                                InfoRow { label: "Memory"; value: (root.detect.mem_gb || "?") + " GiB" }
-                                InfoRow { label: "Battery"; value: root.detect.battery === "yes" ? "Yes, a laptop" : (root.detect.battery || "—") }
-                                InfoRow { label: "Disks"; value: (root.detect.disk_count || 0) + "  ·  first " + (root.detect.first_disk || "none") + (root.detect.free_gb !== undefined ? "  ·  " + root.detect.free_gb + " GB unpartitioned" : "") }
-                                InfoRow { label: "Windows"; value: root.detect.win_efi ? "Found on " + root.detect.win_efi : "Not found" }
+                                title: root.tr("Your computer")
+                                hint: root.detecting ? root.tr("Looking at your hardware…") : root.tr("What the installer found. Everything it proposes can be changed in the next steps.")
+                                InfoRow { first: true; label: root.tr("Firmware"); value: String(root.detect.firmware || "—").toUpperCase() }
+                                InfoRow { label: root.tr("Processor"); value: ({ GenuineIntel: root.tr("Intel"), AuthenticAMD: root.tr("AMD") })[root.detect.cpu_vendor] || root.detect.cpu_vendor || "—"; }
+                                InfoRow { label: root.tr("Graphics"); value: String(root.detect.gpu_vendors || "—").split(",").map(root.cap).join(", ") }
+                                InfoRow { label: root.tr("Memory"); value: (root.detect.mem_gb || "?") + " GiB" }
+                                InfoRow { label: root.tr("Battery"); value: root.detect.battery === "yes" ? root.tr("Yes, a laptop") : (root.detect.battery || "—") }
+                                InfoRow { label: root.tr("Disks"); value: (root.detect.disk_count || 0) + root.tr("  ·  first ") + (root.detect.first_disk || root.tr("none")) + (root.detect.free_gb !== undefined ? "  ·  " + root.detect.free_gb + root.tr(" GB unpartitioned") : "") }
+                                InfoRow { label: root.tr("Windows"); value: root.detect.win_efi ? root.tr("Found on ") + root.detect.win_efi : root.tr("Not found") }
                                 InfoRow {
-                                    label: "Internet"
-                                    value: root.netChecking ? "Checking…" : (root.online ? "Connected: online installs available" : "Not connected: the offline install is proposed")
+                                    label: root.tr("Internet")
+                                    value: root.netChecking ? root.tr("Checking…") : (root.online ? root.tr("Connected: online installs available") : root.tr("Not connected: the offline install is proposed"))
                                     valueColor: !root.netChecking && !root.online ? root.warn : root.textPrimary
                                 }
                             }
                             RowLayout {
                                 spacing: 10
                                 Btn {
-                                    text: root.detecting ? "Looking…" : "Look again"
+                                    text: root.detecting ? root.tr("Looking…") : root.tr("Look again")
                                     enabled: !root.locked && !root.detecting
                                     onClicked: {
                                         root.detecting = true;
@@ -1277,7 +1320,7 @@ Scope {
                                 }
                             }
                             Text {
-                                text: "No internet connection: the bundled offline repository is proposed, and Online as a package source could not download anything."
+                                text: root.tr("No internet connection: the bundled offline repository is proposed, and Online as a package source could not download anything.")
                                 color: root.warn
                                 visible: !root.netChecking && !root.online
                                 font.pixelSize: 12
@@ -1292,38 +1335,38 @@ Scope {
                             Layout.alignment: Qt.AlignTop
                             spacing: 14
                             Group {
-                                title: "What it proposes"
-                                InfoRow { first: true; label: "Profiles"; value: (root.detect.profiles || ["minimal"]).map(root.cap).join(", ") }
-                                InfoRow { label: "Install"; value: root.modeLabel(root.detect.mode || "fullwipe") }
-                                InfoRow { label: "Encryption"; value: root.detect.encrypt === true ? "On (LUKS2)" : "Off" }
+                                title: root.tr("What it proposes")
+                                InfoRow { first: true; label: root.tr("Profiles"); value: (root.detect.profiles || ["minimal"]).map(root.cap).join(", ") }
+                                InfoRow { label: root.tr("Install"); value: root.modeLabel(root.detect.mode || "fullwipe") }
+                                InfoRow { label: root.tr("Encryption"); value: root.detect.encrypt === true ? root.tr("On (LUKS2)") : root.tr("Off") }
                             }
                             Group {
-                                title: "Your choices, in one file"
-                                hint: "Every step writes into install.toml. You see it on Review, and nothing is installed until you approve it there."
-                                InfoRow { first: true; label: "Written to"; value: root.configPath; valueColor: root.accent }
+                                title: root.tr("Your choices, in one file")
+                                hint: root.tr("Every step writes into install.toml. You see it on Review, and nothing is installed until you approve it there.")
+                                InfoRow { first: true; label: root.tr("Written to"); value: root.configPath; valueColor: root.accent }
                             }
                             Group {
-                                title: "Or start from a saved install.toml"
-                                hint: "A file from an earlier install fills in every step: you review it and type a password."
+                                title: root.tr("Or start from a saved install.toml")
+                                hint: root.tr("A file from an earlier install fills in every step: you review it and type a password.")
                                 FieldRow {
                                     first: true
-                                    label: "File"
+                                    label: root.tr("File")
                                     Field {
                                         id: importPathField
                                         mono: true
                                         placeholder: "/path/to/install.toml"
                                     }
                                     Btn {
-                                        text: "Load"
+                                        text: root.tr("Load")
                                         enabled: !root.locked
                                         onClicked: {
-                                            if (importPathField.text.trim() === "") { root.statusText = "Enter a path to install.toml"; return; }
+                                            if (importPathField.text.trim() === "") { root.statusText = root.tr("Enter a path to install.toml"); return; }
                                             importProc.path = importPathField.text.trim();
                                             importProc.running = true;
                                         }
                                     }
                                     Btn {
-                                        text: "Browse"
+                                        text: root.tr("Browse")
                                         primary: true
                                         enabled: !root.locked
                                         onClicked: zenityProc.running = true
@@ -1332,7 +1375,7 @@ Scope {
                             }
                             Text {
                                 visible: root.imported
-                                text: "Imported config loaded. Review and apply."
+                                text: root.tr("Imported config loaded. Review and apply.")
                                 color: root.ok
                                 font.pixelSize: 12
                             }
@@ -1348,29 +1391,29 @@ Scope {
                             Layout.alignment: Qt.AlignTop
                             spacing: 14
                             Group {
-                                title: "This computer, and you"
-                                hint: "Its name on the network, your account, and the keyboard layout of the text console."
-                                FieldRow { first: true; label: "Computer name"; Field { text: root.hostname; placeholder: "aequalyn"; onEdited: t => root.hostname = t } }
-                                FieldRow { label: "Your username"; Field { text: root.username; placeholder: "user"; onEdited: t => root.username = t } }
-                                FieldRow { label: "Console keymap"; Field { text: root.keymap; mono: true; placeholder: "us, uk, de…"; onEdited: t => root.keymap = t } }
+                                title: root.tr("This computer, and you")
+                                hint: root.tr("Its name on the network, your account, and the keyboard layout of the text console.")
+                                FieldRow { first: true; label: root.tr("Computer name"); Field { text: root.hostname; placeholder: "aequalyn"; onEdited: t => root.hostname = t } }
+                                FieldRow { label: root.tr("Your username"); Field { text: root.username; placeholder: "user"; onEdited: t => root.username = t } }
+                                FieldRow { label: root.tr("Console keymap"); Field { text: root.keymap; mono: true; placeholder: "us, uk, de…"; onEdited: t => root.keymap = t } }
                             }
                             Group {
-                                title: "Password"
-                                hint: "For your account and for root; it unlocks the disk too when encryption is on."
-                                FieldRow { first: true; label: "Password"; Field { echoMode: TextInput.Password; text: root.password; onEdited: t => root.password = t } }
-                                FieldRow { label: "Again"; Field { echoMode: TextInput.Password; text: root.passwordConfirm; onEdited: t => root.passwordConfirm = t } }
+                                title: root.tr("Password")
+                                hint: root.tr("For your account and for root; it unlocks the disk too when encryption is on.")
+                                FieldRow { first: true; label: root.tr("Password"); Field { echoMode: TextInput.Password; text: root.password; onEdited: t => root.password = t } }
+                                FieldRow { label: root.tr("Again"); Field { echoMode: TextInput.Password; text: root.passwordConfirm; onEdited: t => root.passwordConfirm = t } }
                             }
                             Text {
-                                text: root.password === "" ? "The password can't be empty." :
-                                      (root.password !== root.passwordConfirm ? "The two passwords don't match." : "✓  The passwords match.")
+                                text: root.password === "" ? root.tr("The password can't be empty.") :
+                                      (root.password !== root.passwordConfirm ? root.tr("The two passwords don't match.") : root.tr("✓  The passwords match."))
                                 color: (root.password === "" || root.password !== root.passwordConfirm) ? root.warn : root.ok
                                 font.pixelSize: 12
                                 Layout.leftMargin: 2
                             }
                         }
                         Group {
-                            title: "Time zone"
-                            hint: "Drag to turn it, Ctrl + scroll to zoom, click a location to take its time zone."
+                            title: root.tr("Time zone")
+                            hint: root.tr("Drag to turn it, Ctrl + scroll to zoom, click a location to take its time zone.")
                             fill: true
                             Layout.preferredWidth: 1
                             TimezoneGlobe {
@@ -1388,7 +1431,7 @@ Scope {
                                 Layout.margins: 8
                                 spacing: 10
                                 Text { text: root.timezone; color: root.accent; font.pixelSize: 14; font.weight: Font.DemiBold; Layout.fillWidth: true; elide: Text.ElideRight }
-                                Btn { text: "Use this computer's"; enabled: !root.locked; onClicked: tzProc.running = true }
+                                Btn { text: root.tr("Use this computer's"); enabled: !root.locked; onClicked: tzProc.running = true }
                             }
                         }
                     }
@@ -1397,8 +1440,8 @@ Scope {
                     RowLayout {
                         spacing: 20
                         Group {
-                            title: "Install on"
-                            hint: "The disk Aequalyn goes on. The live USB you started from isn't listed."
+                            title: root.tr("Install on")
+                            hint: root.tr("The disk Aequalyn goes on. The live USB you started from isn't listed.")
                             Layout.preferredWidth: 1
                             Layout.alignment: Qt.AlignTop
                             Repeater {
@@ -1430,7 +1473,7 @@ Scope {
                                         ColumnLayout {
                                             spacing: 1
                                             Layout.fillWidth: true
-                                            Text { text: diskRow.modelData.model || "Disk"; color: root.textPrimary; font.pixelSize: 13; font.weight: diskRow.on ? Font.DemiBold : Font.Normal; elide: Text.ElideRight; Layout.fillWidth: true }
+                                            Text { text: diskRow.modelData.model || root.tr("Disk"); color: root.textPrimary; font.pixelSize: 13; font.weight: diskRow.on ? Font.DemiBold : Font.Normal; elide: Text.ElideRight; Layout.fillWidth: true }
                                             Text { text: diskRow.modelData.name; color: root.textMuted; font.pixelSize: 11; font.family: "monospace" }
                                         }
                                         Text { text: diskRow.modelData.size; color: diskRow.on ? root.accent : root.textSecondary; font.pixelSize: 14; font.weight: Font.DemiBold }
@@ -1447,7 +1490,7 @@ Scope {
                             }
                             Text {
                                 visible: root.disks.length === 0
-                                text: "No disk found to install on."
+                                text: root.tr("No disk found to install on.")
                                 color: root.warn
                                 font.pixelSize: 13
                                 Layout.margins: 12
@@ -1459,7 +1502,7 @@ Scope {
                             Layout.alignment: Qt.AlignTop
                             spacing: 14
                             Group {
-                                title: "How"
+                                title: root.tr("How")
                                 hint: (root.modeOptions.find(x => x.key === root.mode) || {}).about || ""
                                 boxed: false
                                 Chips {
@@ -1469,27 +1512,27 @@ Scope {
                                 }
                             }
                             Group {
-                                title: "Encryption and boot"
+                                title: root.tr("Encryption and boot")
                                 ToggleRow {
                                     first: true
-                                    title: "Encrypt the system (LUKS2)"
-                                    sub: "Your password unlocks it at every start."
+                                    title: root.tr("Encrypt the system (LUKS2)")
+                                    sub: root.tr("Your password unlocks it at every start.")
                                     checked: root.encrypt
                                     onToggled: v => root.encrypt = v
                                 }
                                 FieldRow {
-                                    label: "EFI partition"
+                                    label: root.tr("EFI partition")
                                     Field {
                                         mono: true
                                         text: root.efiSizeMb
                                         validator: IntValidator { bottom: 300; top: 8192 }
                                         onEdited: t => { const v = parseInt(t, 10); if (!isNaN(v) && v >= 300 && v <= 8192) root.efiSizeMb = v; }
                                     }
-                                    Text { text: "MB"; color: root.textMuted; font.pixelSize: 12 }
+                                    Text { text: root.tr("MB"); color: root.textMuted; font.pixelSize: 12 }
                                 }
                             }
                             Text {
-                                text: "2048 MB is recommended: the EFI partition holds the kernel, the initramfs and the boot menu, with room for snapshots and firmware updates."
+                                text: root.tr("2048 MB is recommended: the EFI partition holds the kernel, the initramfs and the boot menu, with room for snapshots and firmware updates.")
                                 color: root.textMuted
                                 font.pixelSize: 12
                                 wrapMode: Text.WordWrap
@@ -1503,14 +1546,14 @@ Scope {
                     RowLayout {
                         spacing: 20
                         Group {
-                            title: "Profiles"
-                            hint: "The base system is always there: Chromium, Files, a terminal. Minimal leaves it at that; the others add to it, any of them together."
+                            title: root.tr("Profiles")
+                            hint: root.tr("The base system is always there: Chromium, Files, a terminal. Minimal leaves it at that; the others add to it, any of them together.")
                             Layout.preferredWidth: 1
                             Layout.alignment: Qt.AlignTop
                             ToggleRow {
                                 first: true
-                                title: "Minimal"
-                                sub: "The base system and nothing more"
+                                title: root.tr("Minimal")
+                                sub: root.tr("The base system and nothing more")
                                 checked: root.selectedProfiles().length === 1
                                 onToggled: v => { if (v) for (const p of root.profileDefs) root[p.key] = false; }
                             }
@@ -1531,10 +1574,10 @@ Scope {
                             Layout.alignment: Qt.AlignTop
                             spacing: 12
                             Group {
-                                title: "Browser"
+                                title: root.tr("Browser")
                                 boxed: false
                                 Chips {
-                                    options: [{ key: "chromium", label: "Chromium" }, { key: "firefox", label: "Firefox" }, { key: "zen", label: "Zen" }]
+                                    options: [{ key: "chromium", label: root.tr("Chromium") }, { key: "firefox", label: root.tr("Firefox") }, { key: "zen", label: root.tr("Zen") }]
                                     current: root.browser
                                     onChosen: key => root.browser = key
                                 }
@@ -1542,28 +1585,28 @@ Scope {
                             RowLayout {
                                 spacing: 20
                                 Group {
-                                    title: "Packages from"
+                                    title: root.tr("Packages from")
                                     boxed: false
                                     Layout.preferredWidth: 1
                                     Chips {
-                                        options: [{ key: "auto", label: "Auto" }, { key: "offline", label: "Offline" }, { key: "online", label: "Online" }]
+                                        options: [{ key: "auto", label: root.tr("Auto") }, { key: "offline", label: root.tr("Offline") }, { key: "online", label: root.tr("Online") }]
                                         current: root.source
                                         onChosen: key => root.source = key
                                     }
                                 }
                                 Group {
-                                    title: "Terminal editor"
+                                    title: root.tr("Terminal editor")
                                     boxed: false
                                     Layout.preferredWidth: 1
                                     Chips {
-                                        options: [{ key: "nano", label: "Nano" }, { key: "vim", label: "Vim" }]
+                                        options: [{ key: "nano", label: root.tr("Nano") }, { key: "vim", label: root.tr("Vim") }]
                                         current: root.editor
                                         onChosen: key => root.editor = key
                                     }
                                 }
                             }
                             Text {
-                                text: "The ISO bundles the base system only: what these profiles add is downloaded, at the first start with internet."
+                                text: root.tr("The ISO bundles the base system only: what these profiles add is downloaded, at the first start with internet.")
                                 color: root.warn
                                 visible: root.selectedProfiles().length > 1
                                     && (root.source === "offline" || (!root.netChecking && !root.online))
@@ -1573,7 +1616,7 @@ Scope {
                                 Layout.leftMargin: 2
                             }
                             Text {
-                                text: "No internet connection: the bundled offline repository is proposed, and an Online source would fail to download packages."
+                                text: root.tr("No internet connection: the bundled offline repository is proposed, and an Online source would fail to download packages.")
                                 color: root.warn
                                 visible: !root.netChecking && !root.online
                                 font.pixelSize: 12
@@ -1582,23 +1625,23 @@ Scope {
                                 Layout.leftMargin: 2
                             }
                             Group {
-                                title: "Extras"
+                                title: root.tr("Extras")
                                 ToggleRow {
                                     first: true
-                                    title: "Web apps"
-                                    sub: "Reddit, ChatGPT, YouTube, YouTube Music, WhatsApp, Gmail, GitHub"
+                                    title: root.tr("Web apps")
+                                    sub: root.tr("Reddit, ChatGPT, YouTube, YouTube Music, WhatsApp, Gmail, GitHub")
                                     checked: root.seedWebapps
                                     onToggled: v => root.seedWebapps = v
                                 }
                                 ToggleRow {
-                                    title: "Flatpak"
-                                    sub: "Apps from Flathub, beside the Arch packages"
+                                    title: root.tr("Flatpak")
+                                    sub: root.tr("Apps from Flathub, beside the Arch packages")
                                     checked: root.flatpak
                                     onToggled: v => root.flatpak = v
                                 }
                                 ToggleRow {
-                                    title: "Login screen themes"
-                                    sub: "Echo, pixie, qylock… about 400 MB to download, 600 MB on disk"
+                                    title: root.tr("Login screen themes")
+                                    sub: root.tr("Echo, pixie, qylock… about 400 MB to download, 600 MB on disk")
                                     checked: root.installLockscreens
                                     onToggled: v => root.installLockscreens = v
                                 }
@@ -1615,13 +1658,13 @@ Scope {
                             Layout.alignment: Qt.AlignTop
                             spacing: 14
                             Group {
-                                title: "Colours come from"
-                                hint: root.themeMode === "wallpaper" ? "Every wallpaper paints the desktop, the apps and the terminal in its own colours."
-                                    : root.themeMode === "theme" ? "A theme's own colours, the same whatever the wallpaper."
-                                    : "Light colours, made from the wallpaper."
+                                title: root.tr("Colours come from")
+                                hint: root.themeMode === "wallpaper" ? root.tr("Every wallpaper paints the desktop, the apps and the terminal in its own colours.")
+                                    : root.themeMode === "theme" ? root.tr("A theme's own colours, the same whatever the wallpaper.")
+                                    : root.tr("Light colours, made from the wallpaper.")
                                 boxed: false
                                 Chips {
-                                    options: [{ key: "wallpaper", label: "The wallpaper" }, { key: "theme", label: "A theme" }, { key: "light", label: "Light" }]
+                                    options: [{ key: "wallpaper", label: root.tr("The wallpaper") }, { key: "theme", label: root.tr("A theme") }, { key: "light", label: root.tr("Light") }]
                                     current: root.themeMode
                                     onChosen: key => root.themeMode = key
                                 }
@@ -1629,27 +1672,27 @@ Scope {
                             Group {
                                 ToggleRow {
                                     first: true
-                                    title: "GTK apps follow the colours"
-                                    sub: "Third-party GTK apps take the desktop's colours too"
+                                    title: root.tr("GTK apps follow the colours")
+                                    sub: root.tr("Third-party GTK apps take the desktop's colours too")
                                     checked: root.themeApps
                                     onToggled: v => root.themeApps = v
                                 }
                                 ToggleRow {
-                                    title: "Dry run"
-                                    sub: "Writes install.toml and installs nothing"
+                                    title: root.tr("Dry run")
+                                    sub: root.tr("Writes install.toml and installs nothing")
                                     checked: root.dryRun
                                     onToggled: v => root.dryRun = v
                                 }
                             }
                         }
                         Group {
-                            title: "The top bar, at first start"
-                            hint: "Its widgets from left to right; move them later on the Bar page of Settings."
+                            title: root.tr("The top bar, at first start")
+                            hint: root.tr("Its widgets from left to right; move them later on the Bar page of Settings.")
                             Layout.preferredWidth: 1
                             Layout.alignment: Qt.AlignTop
-                            InfoRow { first: true; wrap: true; label: "Left"; value: root.barLeft.map(root.widgetName).join(", ") }
-                            InfoRow { wrap: true; label: "Middle"; value: root.barCenter.map(root.widgetName).join(", ") }
-                            InfoRow { wrap: true; label: "Right"; value: root.barRight.map(root.widgetName).join(", ") }
+                            InfoRow { first: true; wrap: true; label: root.tr("Left"); value: root.barLeft.map(root.widgetName).join(", ") }
+                            InfoRow { wrap: true; label: root.tr("Middle"); value: root.barCenter.map(root.widgetName).join(", ") }
+                            InfoRow { wrap: true; label: root.tr("Right"); value: root.barRight.map(root.widgetName).join(", ") }
                         }
                     }
 
@@ -1664,35 +1707,35 @@ Scope {
                             Layout.alignment: Qt.AlignTop
                             spacing: 12
                             Group {
-                                title: "Summary"
-                                InfoRow { first: true; label: "Computer"; value: root.hostname }
-                                InfoRow { label: "User"; value: root.username }
-                                InfoRow { label: "Time zone"; value: root.timezone + "  ·  keymap " + root.keymap }
-                                InfoRow { label: "Disk"; value: root.selectedDisk + "  ·  " + root.modeLabel(root.mode) }
-                                InfoRow { label: "Encryption"; value: root.encrypt ? "On (LUKS2)" : "Off" }
-                                InfoRow { label: "Profiles"; value: root.selectedProfiles().map(root.cap).join(", ") }
-                                InfoRow { label: "Apps"; value: root.cap(root.browser) + "  ·  " + root.cap(root.editor) + (root.flatpak ? "  ·  Flatpak" : "") }
-                                InfoRow { label: "Colours"; value: "From " + (root.themeMode === "theme" ? "a theme" : root.themeMode === "light" ? "the wallpaper, light" : "the wallpaper") }
+                                title: root.tr("Summary")
+                                InfoRow { first: true; label: root.tr("Computer"); value: root.hostname }
+                                InfoRow { label: root.tr("User"); value: root.username }
+                                InfoRow { label: root.tr("Time zone"); value: root.timezone + root.tr("  ·  keymap ") + root.keymap }
+                                InfoRow { label: root.tr("Disk"); value: root.selectedDisk + "  ·  " + root.modeLabel(root.mode) }
+                                InfoRow { label: root.tr("Encryption"); value: root.encrypt ? root.tr("On (LUKS2)") : root.tr("Off") }
+                                InfoRow { label: root.tr("Profiles"); value: root.selectedProfiles().map(root.cap).join(", ") }
+                                InfoRow { label: root.tr("Apps"); value: root.cap(root.browser) + "  ·  " + root.cap(root.editor) + (root.flatpak ? root.tr("  ·  Flatpak") : "") }
+                                InfoRow { label: root.tr("Colours"); value: root.tr("From ") + (root.themeMode === "theme" ? root.tr("a theme") : root.themeMode === "light" ? root.tr("the wallpaper, light") : root.tr("the wallpaper")) }
                             }
                             Group {
                                 visible: root.imported
-                                hint: "Imported configs don't store passwords: type one before installing."
-                                FieldRow { first: true; label: "Password"; Field { echoMode: TextInput.Password; text: root.password; onEdited: t => root.password = t } }
-                                FieldRow { label: "Again"; Field { echoMode: TextInput.Password; text: root.passwordConfirm; onEdited: t => root.passwordConfirm = t } }
+                                hint: root.tr("Imported configs don't store passwords: type one before installing.")
+                                FieldRow { first: true; label: root.tr("Password"); Field { echoMode: TextInput.Password; text: root.password; onEdited: t => root.password = t } }
+                                FieldRow { label: root.tr("Again"); Field { echoMode: TextInput.Password; text: root.passwordConfirm; onEdited: t => root.passwordConfirm = t } }
                             }
                             Text { text: root.statusText; color: root.warn; visible: root.statusText !== ""; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                             BigButton {
                                 Layout.fillWidth: true
                                 primary: true
                                 enabled: !(root.writing || root.applying) && !root.locked
-                                text: root.writing ? "Writing…" : (root.applying ? "Applying…" : (root.dryRun ? "Write install.toml (dry run)" : "Install Aequalyn"))
+                                text: root.writing ? root.tr("Writing…") : (root.applying ? root.tr("Applying…") : (root.dryRun ? root.tr("Write install.toml (dry run)") : root.tr("Install Aequalyn")))
                                 onClicked: root.startApply()
                             }
                         }
                         Group {
                             id: tomlGroup
                             title: "install.toml"
-                            hint: "Nothing is written to disk until you press Install."
+                            hint: root.tr("Nothing is written to disk until you press Install.")
                             fill: true
                             readonly property var parts: {
                                 const t = root.generateToml();
@@ -1737,10 +1780,10 @@ Scope {
                             Layout.fillWidth: true
                             spacing: 16
                             Text {
-                                text: (root.writing || root.applying) ? "Installing Aequalyn…"
-                                     : root.installFinished ? "Installation complete"
-                                     : root.installFailed ? "Installation failed"
-                                     : "Finish"
+                                text: (root.writing || root.applying) ? root.tr("Installing Aequalyn…")
+                                     : root.installFinished ? root.tr("Installation complete")
+                                     : root.installFailed ? root.tr("Installation failed")
+                                     : root.tr("Finish")
                                 color: root.installFailed ? root.warn : (root.installFinished ? root.ok : root.textPrimary)
                                 font.pixelSize: 18
                                 font.weight: Font.DemiBold
@@ -1799,9 +1842,9 @@ Scope {
                                 // say sorry and point at the log
                                 Group {
                                     visible: !root.online
-                                    title: "We're sorry"
+                                    title: root.tr("We're sorry")
                                     Text {
-                                        text: "Your installation failed. Please look at the log, then retry."
+                                        text: root.tr("Your installation failed. Please look at the log, then retry.")
                                         color: root.textSecondary
                                         font.pixelSize: 12
                                         wrapMode: Text.WordWrap
@@ -1823,7 +1866,7 @@ Scope {
                                 }
                                 // any failure: human help, one scan away
                                 Group {
-                                    title: "Need a hand?"
+                                    title: root.tr("Need a hand?")
                                     RowLayout {
                                         Layout.fillWidth: true
                                         Layout.margins: 10
@@ -1847,11 +1890,11 @@ Scope {
                                         ColumnLayout {
                                             Layout.fillWidth: true
                                             spacing: 4
-                                            Text { text: "Join us at"; color: root.textSecondary; font.pixelSize: 12 }
+                                            Text { text: root.tr("Join us at"); color: root.textSecondary; font.pixelSize: 12 }
                                             Text { text: root.discordInvite; color: root.accent; font.pixelSize: 12; wrapMode: Text.WrapAnywhere; Layout.fillWidth: true }
-                                            Text { text: "Scan the code with your phone to get to us for help."; color: root.textMuted; font.pixelSize: 11; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                                            Text { text: root.tr("Scan the code with your phone to get to us for help."); color: root.textMuted; font.pixelSize: 11; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                                             Text {
-                                                text: "Debug opens an AI repair session in a terminal; the first run may ask you to sign in."
+                                                text: root.tr("Debug opens an AI repair session in a terminal; the first run may ask you to sign in.")
                                                 color: root.textMuted
                                                 visible: root.finishAcknowledged && root.online
                                                 font.pixelSize: 11
@@ -1870,20 +1913,20 @@ Scope {
                             BigButton {
                                 primary: true
                                 Layout.preferredWidth: 240
-                                text: "Finish"
+                                text: root.tr("Finish")
                                 visible: !root.finishAcknowledged && (root.installFinished || root.installFailed)
                                 onClicked: root.finishAcknowledged = true
                             }
                             BigButton {
                                 primary: true
                                 Layout.preferredWidth: 240
-                                text: root.rebooting ? "Rebooting…" : "Reboot Now"
+                                text: root.rebooting ? root.tr("Rebooting…") : root.tr("Reboot Now")
                                 visible: root.finishAcknowledged && root.installFinished && !root.installFailed
                                 enabled: !root.rebooting
                                 onClicked: {
                                     root.saveGeom();
                                     root.rebooting = true;
-                                    root.statusText = "Rebooting...";
+                                    root.statusText = root.tr("Rebooting...");
                                     // the goodbye splash covers the screen first; the timer
                                     // fires the reboot
                                     root.showSplash = true;
@@ -1893,14 +1936,14 @@ Scope {
                             BigButton {
                                 primary: true
                                 Layout.preferredWidth: 240
-                                text: "Debug"
+                                text: root.tr("Debug")
                                 visible: root.finishAcknowledged && root.installFailed && root.online
                                 onClicked: root.startDebug()
                             }
                             BigButton {
                                 primary: !root.online
                                 Layout.preferredWidth: 200
-                                text: "Retry install"
+                                text: root.tr("Retry install")
                                 visible: root.finishAcknowledged && root.installFailed
                                 onClicked: {
                                     root.finishAcknowledged = false;
@@ -1908,7 +1951,7 @@ Scope {
                                 }
                             }
                             Item { Layout.fillWidth: true }
-                            Text { text: "Log: " + root.logFile; color: root.textMuted; font.pixelSize: 11; font.family: "monospace"; elide: Text.ElideLeft; Layout.maximumWidth: 520 }
+                            Text { text: root.tr("Log: ") + root.logFile; color: root.textMuted; font.pixelSize: 11; font.family: "monospace"; elide: Text.ElideLeft; Layout.maximumWidth: 520 }
                         }
                     }
                 }
@@ -1929,7 +1972,7 @@ Scope {
                         spacing: 26
 
                         Text {
-                            text: "What would you like to do?"
+                            text: root.tr("What would you like to do?")
                             color: root.textPrimary
                             font.pixelSize: 26
                             font.weight: Font.DemiBold
@@ -1940,12 +1983,12 @@ Scope {
                             Layout.fillWidth: true
                             Repeater {
                                 model: [
-                                    { key: "install", glyph: "\u{F02CA}", title: "Install Aequalyn",
-                                      about: "Put Aequalyn on this computer: choose a disk, your account and your apps, review everything, then install." },
-                                    { key: "repair", glyph: "\u{F05B7}", title: "Repair an installation",
-                                      about: "Fix an Aequalyn already on a disk: refresh its keyring, reinstall its kernel or bootloader, or open a shell in it." },
-                                    { key: "manual", glyph: "\u{F0219}", title: "Read the manual",
-                                      about: "Aequalyn's README from this ISO: what it is, its desktop, its keys and its tools." }
+                                    { key: "install", glyph: "\u{F02CA}", title: root.tr("Install Aequalyn"),
+                                      about: root.tr("Put Aequalyn on this computer: choose a disk, your account and your apps, review everything, then install.") },
+                                    { key: "repair", glyph: "\u{F05B7}", title: root.tr("Repair an installation"),
+                                      about: root.tr("Fix an Aequalyn already on a disk: refresh its keyring, reinstall its kernel or bootloader, or open a shell in it.") },
+                                    { key: "manual", glyph: "\u{F0219}", title: root.tr("Read the manual"),
+                                      about: root.tr("Aequalyn's README from this ISO: what it is, its desktop, its keys and its tools.") }
                                 ]
                                 delegate: Rectangle {
                                     id: card
@@ -2006,7 +2049,7 @@ Scope {
                             }
                         }
                         Text {
-                            text: root.isRoot ? "" : "Not running as root: installing and repairing need it (start with sudo aequalyn-install)."
+                            text: root.isRoot ? "" : root.tr("Not running as root: installing and repairing need it (start with sudo aequalyn-install).")
                             visible: text !== ""
                             color: root.warn
                             font.pixelSize: 12
@@ -2028,7 +2071,7 @@ Scope {
                     spacing: 16
 
                     Text {
-                        text: "Every repair first asks for the disk Aequalyn is on and its system partition, unlocks it if it is encrypted, and mounts it. Then it does one of these:"
+                        text: root.tr("Every repair first asks for the disk Aequalyn is on and its system partition, unlocks it if it is encrypted, and mounts it. Then it does one of these:")
                         color: root.textSecondary
                         font.pixelSize: 13
                         wrapMode: Text.WordWrap
@@ -2041,14 +2084,14 @@ Scope {
                         Layout.fillWidth: true
                         Repeater {
                             model: [
-                                { key: "keyring", glyph: "\u{F0306}", title: "Refresh the Arch Linux keyring",
-                                  about: "For updates that fail with \"invalid or corrupted package (PGP signature)\": sets up pacman's keys again and, online, installs the newest keyring." },
-                                { key: "kernel", glyph: "\u{F033D}", title: "Reinstall the kernel",
-                                  about: "For a system that stops while starting: reinstalls its kernels and rebuilds the boot files. Without internet it uses the kernel on this ISO." },
-                                { key: "bootloader", glyph: "\u{F0425}", title: "Reinstall the bootloader",
-                                  about: "For a computer that no longer shows Aequalyn when it starts: puts Limine back, with the firmware's boot entry and the menu's entries." },
-                                { key: "manual", glyph: "\u{F018D}", title: "Manual",
-                                  about: "A root shell inside the installed system (arch-chroot), to fix it yourself. Type exit when you are done." }
+                                { key: "keyring", glyph: "\u{F0306}", title: root.tr("Refresh the Arch Linux keyring"),
+                                  about: root.tr("For updates that fail with \"invalid or corrupted package (PGP signature)\": sets up pacman's keys again and, online, installs the newest keyring.") },
+                                { key: "kernel", glyph: "\u{F033D}", title: root.tr("Reinstall the kernel"),
+                                  about: root.tr("For a system that stops while starting: reinstalls its kernels and rebuilds the boot files. Without internet it uses the kernel on this ISO.") },
+                                { key: "bootloader", glyph: "\u{F0425}", title: root.tr("Reinstall the bootloader"),
+                                  about: root.tr("For a computer that no longer shows Aequalyn when it starts: puts Limine back, with the firmware's boot entry and the menu's entries.") },
+                                { key: "manual", glyph: "\u{F018D}", title: root.tr("Manual"),
+                                  about: root.tr("A root shell inside the installed system (arch-chroot), to fix it yourself. Type exit when you are done.") }
                             ]
                             delegate: Rectangle {
                                 id: rcard
@@ -2095,16 +2138,16 @@ Scope {
                                     enabled: root.isRoot
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
-                                        Quickshell.execDetached(["foot", "-T", "Aequalyn repair: " + rcard.modelData.title,
+                                        Quickshell.execDetached(["foot", "-T", root.tr("Aequalyn repair: ") + rcard.modelData.title,
                                             "bash", root.installerDir + "/aequalyn-repair", "--mode", rcard.modelData.key]);
-                                        root.statusText = rcard.modelData.title + " opened in a terminal.";
+                                        root.statusText = rcard.modelData.title + root.tr(" opened in a terminal.");
                                     }
                                 }
                             }
                         }
                     }
                     Text {
-                        text: root.isRoot ? root.statusText : "Repair needs root: start the installer with sudo aequalyn-install."
+                        text: root.isRoot ? root.statusText : root.tr("Repair needs root: start the installer with sudo aequalyn-install.")
                         visible: text !== ""
                         color: root.isRoot ? root.textMuted : root.warn
                         font.pixelSize: 12
@@ -2161,7 +2204,7 @@ Scope {
                         // show as their words: Qt's Markdown draws links in a fixed dark blue
                         onLoaded: manualPage.markdown = text().replace(/!\[[^\]]*\]\([^)]*\)/g, "")
                             .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-                        onLoadFailed: manualPage.markdown = "The manual (README.md) is not on this system."
+                        onLoadFailed: manualPage.markdown = root.tr("The manual (README.md) is not on this system.")
                     }
                     ListView {
                         id: manualView
@@ -2261,7 +2304,7 @@ Scope {
                         }
                         Item { Layout.fillWidth: true }
                         Text {
-                            text: root.isRoot ? "root" : "not root"
+                            text: root.isRoot ? root.tr("root") : root.tr("not root")
                             color: root.isRoot ? root.ok : root.warn
                             font.pixelSize: 10
                         }
@@ -2281,7 +2324,7 @@ Scope {
                         anchors.rightMargin: 20
                         spacing: 12
                         BigButton {
-                            text: "Back"
+                            text: root.tr("Back")
                             visible: root.page !== ""
                             enabled: !root.locked
                             onClicked: {
@@ -2304,7 +2347,7 @@ Scope {
                         BigButton {
                             primary: true
                             Layout.preferredWidth: 170
-                            text: "Next"
+                            text: root.tr("Next")
                             visible: root.page === "install" && root.step < 6
                             // a page with missing details can be entered, never passed:
                             // the wizard stops right where the next required input is
@@ -2363,19 +2406,19 @@ Scope {
                     fillMode: Image.PreserveAspectFit
                     smooth: true
                     mipmap: true
-                    Accessible.name: "Aequalyn"
+                    Accessible.name: root.tr("Aequalyn")
 
                 }
                 Text {
                     Layout.alignment: Qt.AlignHCenter
-                    text: "Enjoy Your Distro!"
+                    text: root.tr("Enjoy Your Distro!")
                     color: root.textPrimary
                     font.pixelSize: Math.round(66 * parent.unit)
                     font.weight: Font.DemiBold
                 }
                 Text {
                     Layout.alignment: Qt.AlignHCenter
-                    text: "Rebooting into your new system..."
+                    text: root.tr("Rebooting into your new system...")
                     color: root.textMuted
                     font.pixelSize: Math.round(21 * parent.unit)
                 }
