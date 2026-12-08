@@ -26,6 +26,9 @@ function fromLocale(loc) {
     return locales[code] ? code : "en";
 }
 
+// the text in each of the five languages: to size a box once for all of them
+function every(text) { return languages.map(function (l) { return tr(l.code, text); }); }
+
 function localeFor(code) { return locales[code] || locales.en; }
 
 function tr(lang, text, args) {

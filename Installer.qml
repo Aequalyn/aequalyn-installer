@@ -55,6 +55,10 @@ Scope {
     readonly property var languages: I18n.languages
     // the text in this language; %1, %2 ... take `args` in order
     function t(text, args) { return I18n.tr(root.lang, text, args); }
+    // the rows' label column: as wide as the longest row label in any of the five languages
+    // (each row measures its own and widens it), so it is the same in every language and a
+    // label is never cut; never under 128
+    property real labelColumn: 128
     // a profile's name as shown ("gaming" -> "Gamer"), in this language
     function profName(id) {
         if (id === "minimal") return root.t("Minimal");
@@ -722,19 +726,27 @@ Scope {
         Layout.fillWidth: true
         implicitHeight: ir.wrap ? Math.max(34, irValue.implicitHeight + 16) : 34
         Divider { visible: !ir.first }
+        // its label in every language, one per line: the width the column needs
+        Text {
+            id: irMeasure
+            visible: false
+            text: I18n.every(ir.label).join("\n")
+            font.pixelSize: 13
+            onImplicitWidthChanged: if (Math.ceil(implicitWidth) > root.labelColumn) root.labelColumn = Math.ceil(implicitWidth)
+        }
         Text {
             anchors.left: parent.left
             anchors.leftMargin: 12
             anchors.verticalCenter: parent.verticalCenter
-            width: 128
-            text: ir.label
+            width: root.labelColumn
+            text: root.t(ir.label)
             color: root.textMuted
             font.pixelSize: 13
             elide: Text.ElideRight
         }
         Text {
             anchors.left: parent.left
-            anchors.leftMargin: 148
+            anchors.leftMargin: 12 + root.labelColumn + 8
             anchors.right: parent.right
             anchors.rightMargin: 12
             anchors.verticalCenter: parent.verticalCenter
@@ -797,12 +809,20 @@ Scope {
         Layout.fillWidth: true
         implicitHeight: 46
         Divider { visible: !fr.first }
+        // its label in every language, one per line: the width the column needs
+        Text {
+            id: frMeasure
+            visible: false
+            text: I18n.every(fr.label).join("\n")
+            font.pixelSize: 13
+            onImplicitWidthChanged: if (Math.ceil(implicitWidth) > root.labelColumn) root.labelColumn = Math.ceil(implicitWidth)
+        }
         Text {
             anchors.left: parent.left
             anchors.leftMargin: 12
             anchors.verticalCenter: parent.verticalCenter
-            width: 128
-            text: fr.label
+            width: root.labelColumn
+            text: root.t(fr.label)
             color: root.textSecondary
             font.pixelSize: 13
             elide: Text.ElideRight
@@ -810,7 +830,7 @@ Scope {
         RowLayout {
             id: slot
             anchors.left: parent.left
-            anchors.leftMargin: 148
+            anchors.leftMargin: 12 + root.labelColumn + 8
             anchors.right: parent.right
             anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
@@ -1295,15 +1315,15 @@ Scope {
                             Group {
                                 title: root.t("Your computer")
                                 hint: root.detecting ? root.t("Looking at your hardware…") : root.t("What the installer found. Everything it proposes can be changed in the next steps.")
-                                InfoRow { first: true; label: root.t("Firmware"); value: String(root.detect.firmware || "—").toUpperCase() }
-                                InfoRow { label: root.t("Processor"); value: ({ GenuineIntel: "Intel", AuthenticAMD: "AMD" })[root.detect.cpu_vendor] || root.detect.cpu_vendor || "—"; }
-                                InfoRow { label: root.t("Graphics"); value: String(root.detect.gpu_vendors || "—").split(",").map(root.cap).join(", ") }
-                                InfoRow { label: root.t("Memory"); value: (root.detect.mem_gb || "?") + " GiB" }
-                                InfoRow { label: root.t("Battery"); value: root.detect.battery === "yes" ? root.t("Yes, a laptop") : (root.detect.battery || "—") }
-                                InfoRow { label: root.t("Disks"); value: root.t("%1  ·  first %2", [root.detect.disk_count || 0, root.detect.first_disk || root.t("none")]) + (root.detect.free_gb !== undefined ? "  ·  " + root.t("%1 GB unpartitioned", [root.detect.free_gb]) : "") }
-                                InfoRow { label: root.t("Windows"); value: root.detect.win_efi ? root.t("Found on %1", [root.detect.win_efi]) : root.t("Not found") }
+                                InfoRow { first: true; label: "Firmware"; value: String(root.detect.firmware || "—").toUpperCase() }
+                                InfoRow { label: "Processor"; value: ({ GenuineIntel: "Intel", AuthenticAMD: "AMD" })[root.detect.cpu_vendor] || root.detect.cpu_vendor || "—"; }
+                                InfoRow { label: "Graphics"; value: String(root.detect.gpu_vendors || "—").split(",").map(root.cap).join(", ") }
+                                InfoRow { label: "Memory"; value: (root.detect.mem_gb || "?") + " GiB" }
+                                InfoRow { label: "Battery"; value: root.detect.battery === "yes" ? root.t("Yes, a laptop") : (root.detect.battery || "—") }
+                                InfoRow { label: "Disks"; value: root.t("%1  ·  first %2", [root.detect.disk_count || 0, root.detect.first_disk || root.t("none")]) + (root.detect.free_gb !== undefined ? "  ·  " + root.t("%1 GB unpartitioned", [root.detect.free_gb]) : "") }
+                                InfoRow { label: "Windows"; value: root.detect.win_efi ? root.t("Found on %1", [root.detect.win_efi]) : root.t("Not found") }
                                 InfoRow {
-                                    label: root.t("Internet")
+                                    label: "Internet"
                                     value: root.netChecking ? root.t("Checking…") : (root.online ? root.t("Connected: online installs available") : root.t("Not connected: the offline install is proposed"))
                                     valueColor: !root.netChecking && !root.online ? root.warn : root.textPrimary
                                 }
@@ -1347,21 +1367,21 @@ Scope {
                             spacing: 14
                             Group {
                                 title: root.t("What it proposes")
-                                InfoRow { first: true; label: root.t("Profiles"); value: (root.detect.profiles || ["minimal"]).map(root.profName).join(", ") }
-                                InfoRow { label: root.t("Install"); value: root.modeLabel(root.detect.mode || "fullwipe") }
-                                InfoRow { label: root.t("Encryption"); value: root.detect.encrypt === true ? root.t("On (LUKS2)") : root.t("Off") }
+                                InfoRow { first: true; label: "Profiles"; value: (root.detect.profiles || ["minimal"]).map(root.profName).join(", ") }
+                                InfoRow { label: "Install"; value: root.modeLabel(root.detect.mode || "fullwipe") }
+                                InfoRow { label: "Encryption"; value: root.detect.encrypt === true ? root.t("On (LUKS2)") : root.t("Off") }
                             }
                             Group {
                                 title: root.t("Your choices, in one file")
                                 hint: root.t("Every step writes into install.toml. You see it on Review, and nothing is installed until you approve it there.")
-                                InfoRow { first: true; label: root.t("Written to"); value: root.configPath; valueColor: root.accent }
+                                InfoRow { first: true; label: "Written to"; value: root.configPath; valueColor: root.accent }
                             }
                             Group {
                                 title: root.t("Or start from a saved install.toml")
                                 hint: root.t("A file from an earlier install fills in every step: you review it and type a password.")
                                 FieldRow {
                                     first: true
-                                    label: root.t("File")
+                                    label: "File"
                                     Field {
                                         id: importPathField
                                         mono: true
@@ -1404,15 +1424,15 @@ Scope {
                             Group {
                                 title: root.t("This computer, and you")
                                 hint: root.t("Its name on the network, your account, and the keyboard layout of the text console.")
-                                FieldRow { first: true; label: root.t("Computer name"); Field { text: root.hostname; placeholder: "aequalyn"; onEdited: t => root.hostname = t } }
-                                FieldRow { label: root.t("Your username"); Field { text: root.username; placeholder: "user"; onEdited: t => root.username = t } }
-                                FieldRow { label: root.t("Console keymap"); Field { text: root.keymap; mono: true; placeholder: "us, uk, de…"; onEdited: t => root.keymap = t } }
+                                FieldRow { first: true; label: "Computer name"; Field { text: root.hostname; placeholder: "aequalyn"; onEdited: t => root.hostname = t } }
+                                FieldRow { label: "Your username"; Field { text: root.username; placeholder: "user"; onEdited: t => root.username = t } }
+                                FieldRow { label: "Console keymap"; Field { text: root.keymap; mono: true; placeholder: "us, uk, de…"; onEdited: t => root.keymap = t } }
                             }
                             Group {
                                 title: root.t("Password")
                                 hint: root.t("For your account and for root; it unlocks the disk too when encryption is on.")
-                                FieldRow { first: true; label: root.t("Password"); Field { echoMode: TextInput.Password; text: root.password; onEdited: t => root.password = t } }
-                                FieldRow { label: root.t("Again"); Field { echoMode: TextInput.Password; text: root.passwordConfirm; onEdited: t => root.passwordConfirm = t } }
+                                FieldRow { first: true; label: "Password"; Field { echoMode: TextInput.Password; text: root.password; onEdited: t => root.password = t } }
+                                FieldRow { label: "Again"; Field { echoMode: TextInput.Password; text: root.passwordConfirm; onEdited: t => root.passwordConfirm = t } }
                             }
                             Text {
                                 text: root.password === "" ? root.t("The password can't be empty.") :
@@ -1532,7 +1552,7 @@ Scope {
                                     onToggled: v => root.encrypt = v
                                 }
                                 FieldRow {
-                                    label: root.t("EFI partition")
+                                    label: "EFI partition"
                                     Field {
                                         mono: true
                                         text: root.efiSizeMb
@@ -1701,9 +1721,9 @@ Scope {
                             hint: root.t("Its widgets from left to right; move them later on the Bar page of Settings.")
                             Layout.preferredWidth: 1
                             Layout.alignment: Qt.AlignTop
-                            InfoRow { first: true; wrap: true; label: root.t("Left"); value: root.barLeft.map(root.widgetName).join(", ") }
-                            InfoRow { wrap: true; label: root.t("Middle"); value: root.barCenter.map(root.widgetName).join(", ") }
-                            InfoRow { wrap: true; label: root.t("Right"); value: root.barRight.map(root.widgetName).join(", ") }
+                            InfoRow { first: true; wrap: true; label: "Left"; value: root.barLeft.map(root.widgetName).join(", ") }
+                            InfoRow { wrap: true; label: "Middle"; value: root.barCenter.map(root.widgetName).join(", ") }
+                            InfoRow { wrap: true; label: "Right"; value: root.barRight.map(root.widgetName).join(", ") }
                         }
                     }
 
@@ -1719,20 +1739,20 @@ Scope {
                             spacing: 12
                             Group {
                                 title: root.t("Summary")
-                                InfoRow { first: true; label: root.t("Computer"); value: root.hostname }
-                                InfoRow { label: root.t("User"); value: root.username }
-                                InfoRow { label: root.t("Time zone"); value: root.timezone + "  ·  " + root.t("keymap %1", [root.keymap]) }
-                                InfoRow { label: root.t("Disk"); value: root.selectedDisk + "  ·  " + root.modeLabel(root.mode) }
-                                InfoRow { label: root.t("Encryption"); value: root.encrypt ? root.t("On (LUKS2)") : root.t("Off") }
-                                InfoRow { label: root.t("Profiles"); value: root.selectedProfiles().map(root.profName).join(", ") }
-                                InfoRow { label: root.t("Apps"); value: root.cap(root.browser) + "  ·  " + root.cap(root.editor) + (root.flatpak ? "  ·  Flatpak" : "") }
-                                InfoRow { label: root.t("Colours"); value: root.themeMode === "theme" ? root.t("From a theme") : root.themeMode === "light" ? root.t("From the wallpaper, light") : root.t("From the wallpaper") }
+                                InfoRow { first: true; label: "Computer"; value: root.hostname }
+                                InfoRow { label: "User"; value: root.username }
+                                InfoRow { label: "Time zone"; value: root.timezone + "  ·  " + root.t("keymap %1", [root.keymap]) }
+                                InfoRow { label: "Disk"; value: root.selectedDisk + "  ·  " + root.modeLabel(root.mode) }
+                                InfoRow { label: "Encryption"; value: root.encrypt ? root.t("On (LUKS2)") : root.t("Off") }
+                                InfoRow { label: "Profiles"; value: root.selectedProfiles().map(root.profName).join(", ") }
+                                InfoRow { label: "Apps"; value: root.cap(root.browser) + "  ·  " + root.cap(root.editor) + (root.flatpak ? "  ·  Flatpak" : "") }
+                                InfoRow { label: "Colours"; value: root.themeMode === "theme" ? root.t("From a theme") : root.themeMode === "light" ? root.t("From the wallpaper, light") : root.t("From the wallpaper") }
                             }
                             Group {
                                 visible: root.imported
                                 hint: root.t("Imported configs don't store passwords: type one before installing.")
-                                FieldRow { first: true; label: root.t("Password"); Field { echoMode: TextInput.Password; text: root.password; onEdited: t => root.password = t } }
-                                FieldRow { label: root.t("Again"); Field { echoMode: TextInput.Password; text: root.passwordConfirm; onEdited: t => root.passwordConfirm = t } }
+                                FieldRow { first: true; label: "Password"; Field { echoMode: TextInput.Password; text: root.password; onEdited: t => root.password = t } }
+                                FieldRow { label: "Again"; Field { echoMode: TextInput.Password; text: root.passwordConfirm; onEdited: t => root.passwordConfirm = t } }
                             }
                             Text { text: root.statusText; color: root.warn; visible: root.statusText !== ""; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                             BigButton {
