@@ -2208,7 +2208,10 @@ Scope {
                     // the whole README as one text is more than Qt's renderer can draw in one go,
                     // and it crashed as soon as the page was scrolled
                     property string markdown: ""
+                    // no README on this system: said in the chosen language, as it changes
+                    property bool missing: false
                     readonly property var blocks: {
+                        if (manualPage.missing) return [root.t("The manual (README.md) is not on this system.")];
                         const out = [];
                         let cur = "", fence = false;
                         // paragraphs; a long list (no blank lines between its items) item by item
@@ -2233,9 +2236,9 @@ Scope {
                         printErrors: false
                         // pictures are left out (drawn at their own size, wider than the page), and links
                         // show as their words: Qt's Markdown draws links in a fixed dark blue
-                        onLoaded: manualPage.markdown = text().replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-                            .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-                        onLoadFailed: manualPage.markdown = root.t("The manual (README.md) is not on this system.")
+                        onLoaded: { manualPage.missing = false; manualPage.markdown = text().replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+                            .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1"); }
+                        onLoadFailed: manualPage.missing = true
                     }
                     ListView {
                         id: manualView
