@@ -22,6 +22,15 @@ assembles them). Everything works without AI.
 
 The start page offers to install, to repair an installation, or to read the manual.
 
+The wizard speaks English, Romanian, Dutch, French and Spanish: the language codes in its
+header switch it at any time before installing (it starts in the live session's `LANG`).
+The language picked is also the installed system's: it goes into `install.toml` as
+`locale` (`ro_RO.UTF-8`, `nl_NL.UTF-8`, `fr_FR.UTF-8`, `es_ES.UTF-8` or `en_US.UTF-8`),
+and English is generated beside it. The translations live in `i18n/strings.py`, one row
+per English text; run `python3 i18n/strings.py` after editing it to write the catalogs
+(`i18n/ro.js`, ...). A text with no row shows in English. The manual page shows the
+README as it is, in English.
+
 ![](screenshots/00-start.png)
 
 ## The flow, screen by screen

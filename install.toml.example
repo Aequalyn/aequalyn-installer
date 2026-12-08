@@ -12,7 +12,7 @@ version = 1
 [system]
 hostname    = "aequalyn"
 username    = "user"
-locale      = "en_US.UTF-8"
+locale      = "en_US.UTF-8"     # the language picked in the wizard: ro_RO, nl_NL, fr_FR, es_ES or en_US (.UTF-8)
 keymap      = "us"
 timezone    = "Europe/Bucharest"
 # Set after the password prompt; never store the plaintext password here.
