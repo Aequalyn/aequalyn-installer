@@ -589,7 +589,7 @@ Scope {
             "You are running as root inside the Aequalyn live ISO, in a foot terminal, after the guided installer reported a FAILED installation. The person watching this terminal just clicked Debug in the installer UI.\n\n" +
             "## The environment\n\n" +
             "- Live ISO: Aequalyn -- an Arch Linux base with the Aequalyn desktop (a Quickshell shell on Hyprland/Wayland) on top.\n" +
-            "- You run as root. The live desktop user is `live` (password `live`, passwordless sudo).\n" +
+            "- You run as root. The live desktop user is `live` (password `live`; its sudo asks for that password).\n" +
             "- The distribution being installed: Arch Linux with Btrfs subvolumes + snapper, the Limine boot loader, LUKS2 when encryption was enabled, and the Aequalyn desktop -- configured end to end by install.toml.\n\n" +
             "## Where everything is\n\n" +
             "- Config under review: `" + root.configPath + "`\n" +
