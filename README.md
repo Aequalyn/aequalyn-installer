@@ -31,6 +31,11 @@ per English text; run `python3 i18n/strings.py` after editing it to write the ca
 (`i18n/ro.js`, ...). A text with no row shows in English. The manual page shows the
 README as it is, in English.
 
+Every language fits the same window: the label column of the rows (`InfoRow`,
+`FieldRow`) is as wide as the longest label in any of the five languages (each row
+measures its own with `I18n.every`, and is given its label in English), and the step bar
+shares its width among the steps, each as tall as its description needs.
+
 ![](screenshots/00-start.png)
 
 ## The flow, screen by screen
