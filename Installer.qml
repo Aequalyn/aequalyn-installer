@@ -2280,8 +2280,13 @@ Scope {
                                 required property int index
                                 required property var modelData
                                 visible: !(root.imported && index > 0 && index < 5)
+                                // 150 each when they fit, narrower together when they don't
+                                Layout.fillWidth: visible
                                 Layout.preferredWidth: visible ? 150 : 0
-                                height: 52
+                                Layout.maximumWidth: visible ? 150 : 0
+                                Layout.minimumWidth: visible ? 72 : 0
+                                // as tall as its name and description need (the bar has room)
+                                Layout.preferredHeight: Math.max(52, stepText.implicitHeight + 16)
                                 radius: 12
                                 color: index === root.step ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.16) : "transparent"
                                 border.color: index === root.step ? root.accent : "transparent"
@@ -2307,9 +2312,12 @@ Scope {
                                         }
                                     }
                                     ColumnLayout {
+                                        id: stepText
                                         Layout.fillWidth: true
                                         spacing: 0
                                         Text {
+                                            Layout.fillWidth: true
+                                            elide: Text.ElideRight
                                             text: modelData
                                             color: index === root.step ? root.textPrimary : root.textMuted
                                             font.pixelSize: 12
@@ -2320,6 +2328,8 @@ Scope {
                                             color: root.textMuted
                                             font.pixelSize: 9
                                             wrapMode: Text.WordWrap
+                                            maximumLineCount: 4
+                                            elide: Text.ElideRight
                                             Layout.fillWidth: true
                                         }
                                     }
