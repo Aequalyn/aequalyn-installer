@@ -754,7 +754,9 @@ FLATPAK="__FLATPAK__"
 
 ln -sf "/usr/share/zoneinfo/$TIMEZONE" /etc/localtime
 hwclock --systohc || true
-printf '%s UTF-8\n' "${LANG_BASE:-en_US}" > /etc/locale.gen
+# the language picked in the installer, and English beside it (what scripts and logs expect)
+{ printf '%s.UTF-8 UTF-8\n' "${LANG_BASE:-en_US}"
+  [[ "${LANG_BASE:-en_US}" == en_US ]] || printf 'en_US.UTF-8 UTF-8\n'; } > /etc/locale.gen
 locale-gen
 printf 'LANG=%s\n' "$LOCALE" > /etc/locale.conf
 printf '%s\n' "$HOSTNAME" > /etc/hostname
