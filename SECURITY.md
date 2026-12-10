@@ -7,12 +7,13 @@ system. Treat the config and the environment as trusted only when you control th
 
 ### High
 - **Runs as root / broad privileges.** The wizard and `lib/apply.sh` have full disk
-  access. The QML process command array includes the plaintext password, visible in
-  the local process list.
+  access. *(Fixed: the password reaches `apply.sh` on stdin, `-` in its arguments, from
+  the wizard and the CLI alike: it is no longer in the process list.)*
 - **TOML injection.** `generateToml()` (QML) and the CLI writer interpolate
   hostname/username/timezone/disk/etc. without escaping; crafted values can alter
-  `install.toml`. `apply.sh` substitutes these into `/mnt/setup.sh` via `sed` without
-  sanitization.
+  `install.toml`. *(Fixed for `setup.sh`: `apply.sh` no longer substitutes values into
+  the script; it writes them to `/mnt/pwhash.env` quoted with `printf %q`, which
+  `setup.sh` sources. Escaping in the TOML writers is still open.)*
 - **`eval` of detection output.** `apply.sh` runs `eval "$det_line"` on lines from
   `aequalyn-detect --shell`.
 - **Environment/path injection.** `AEQUALYN_ROOT`, `AEQUALYN_INSTALLER_DIR`, `HOME`,
@@ -27,8 +28,8 @@ system. Treat the config and the environment as trusted only when you control th
   turning the machine on does not open the desktop.
 
 ### Medium
-- **Secret handling.** Password hash written to `/mnt/pwhash.env` (default perms);
-  should be `0600` and removed promptly.
+- **Secret handling.** *(Fixed: `/mnt/pwhash.env` is written under `umask 077`, so
+  `0600`, and `setup.sh` removes it as soon as it has read it.)*
 - **Arbitrary file import as root.** `importProc` runs `tomllib` on any user-supplied
   path.
 - **Repair/chroot.** Operates on selected disks; wrong selection can damage data.
@@ -41,7 +42,7 @@ system. Treat the config and the environment as trusted only when you control th
 2. Replace `eval` with a safe parser/whitelist.
 3. Pin and verify update sources; avoid `reset --hard` without review.
 4. Re-enable signature verification for offline repos or document the trust model.
-5. Pass secrets via files (`chmod 600`), not argv; scrub logs.
+5. Pass secrets via stdin or `0600` files, not argv (done for the password); scrub logs.
 6. Restrict environment-derived paths; use absolute, validated locations.
 7. Keep autologin only behind full-disk encryption (without it, the session now locks at once).
 8. Make repair operations dry-run capable where feasible.
