@@ -548,7 +548,14 @@ Scope {
     Process {
         id: applyProc
         running: false
-        command: ["bash", root.applyScript, root.configPath, root.password, root.logFile]
+        // the password goes on stdin ("-"), never into the arguments every process can read
+        command: ["bash", root.applyScript, root.configPath, "-", root.logFile]
+        stdinEnabled: true
+        onStarted: {
+            try {
+                applyProc.write(root.password + "\n");
+            } catch (e) { console.warn("apply: could not hand the password over:", e); }
+        }
         environment: ({ "ASSUME_YES": "1", "AEQUALYN_NO_REBOOT": "1", "AEQUALYN_TEE_LOG": "1", "AEQUALYN_INSTALL_LOCKSCREENS": root.installLockscreens ? "1" : "0" })
         stdout: SplitParser { onRead: (line) => { root.appendLog(line); } }
         stderr: SplitParser { onRead: (line) => { root.appendLog(line); } }

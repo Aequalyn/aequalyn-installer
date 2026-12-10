@@ -2,13 +2,19 @@
 SIMULATE="${AEQUALYN_SIMULATE:-false}"
 # aequalyn-install :: apply -- deterministic executor for install.toml.
 # Called by aequalyn-install after the user has approved the config. Never asks
-# interactive questions; everything comes from the config + the password arg.
+# interactive questions; everything comes from the config + the password (an
+# argument, or "-" and the first line on stdin, which keeps it off the process list).
 set -euo pipefail
 # whatever mask this was started under: what it writes is for every user to read
 umask 022
 
 CONFIG=$1
 PASSWORD=$2
+# "-": the password is the first line on stdin, so it never shows in the process list
+if [[ "$PASSWORD" == "-" ]]; then
+    IFS= read -r PASSWORD || true
+    exec </dev/null
+fi
 LOGFILE=${3:-/root/aequalyn-install.log}
 # When driven by the QML installer, mirror everything we print to LOGFILE so
 # the "Log: ..." path shown in the UI actually contains the install log. The

@@ -429,6 +429,6 @@ PYINNER
     PASSWORD="${PASSWORD:-simpass}"
 fi
 
-bash "$SELF_DIR/lib/apply.sh" "$CONFIG" "$PASSWORD" "$LOGFILE"
+printf '%s\n' "$PASSWORD" | bash "$SELF_DIR/lib/apply.sh" "$CONFIG" - "$LOGFILE"
 ui_ok "installation complete. Log: $LOGFILE"
 if ui_confirm "Reboot now?"; then reboot; fi
