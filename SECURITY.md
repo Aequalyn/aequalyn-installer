@@ -9,13 +9,16 @@ system. Treat the config and the environment as trusted only when you control th
 - **Runs as root / broad privileges.** The wizard and `lib/apply.sh` have full disk
   access. *(Fixed: the password reaches `apply.sh` on stdin, `-` in its arguments, from
   the wizard and the CLI alike: it is no longer in the process list.)*
-- **TOML injection.** `generateToml()` (QML) and the CLI writer interpolate
+- **TOML injection.** *(Reduced: the wizard and `apply.sh` accept only a real hostname,
+  username (no system accounts), keymap, locale, zone name and device path, so these can
+  no longer carry a quote.)* `generateToml()` (QML) and the CLI writer interpolate
   hostname/username/timezone/disk/etc. without escaping; crafted values can alter
   `install.toml`. *(Fixed for `setup.sh`: `apply.sh` no longer substitutes values into
   the script; it writes them to `/mnt/pwhash.env` quoted with `printf %q`, which
   `setup.sh` sources. Escaping in the TOML writers is still open.)*
-- **`eval` of detection output.** `apply.sh` runs `eval "$det_line"` on lines from
-  `aequalyn-detect --shell`.
+- **`eval` of detection output.** *(Fixed: `apply.sh` unquotes the three values it reads
+  from `aequalyn-detect --shell` by hand and takes them only as package names or a word;
+  nothing is evaluated.)*
 - **Environment/path injection.** `AEQUALYN_ROOT`, `AEQUALYN_INSTALLER_DIR`, `HOME`,
   `EDITOR`, `PATH` influence script/binary resolution and write locations.
 - **Weak/unverified package trust.** Offline mode uses `SigLevel = Never`; bundled repo
@@ -39,7 +42,7 @@ system. Treat the config and the environment as trusted only when you control th
 ### Recommendations
 1. Validate and escape all TOML fields; never interpolate untrusted values into
    `setup.sh`.
-2. Replace `eval` with a safe parser/whitelist.
+2. Replace `eval` with a safe parser/whitelist (done for the hardware detection).
 3. Pin and verify update sources; avoid `reset --hard` without review.
 4. Re-enable signature verification for offline repos or document the trust model.
 5. Pass secrets via stdin or `0600` files, not argv (done for the password); scrub logs.
