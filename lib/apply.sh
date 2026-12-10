@@ -734,23 +734,12 @@ info() { printf '\033[0;34m  INFO\033[0m    %s\n' "$*"; }
 ok()   { printf '\033[0;32m  OK\033[0m      %s\n' "$*"; }
 warn() { printf '\033[1;33m  WARN\033[0m    %s\n' "$*"; }
 
-TIMEZONE="__TIMEZONE__"
-HOSTNAME="__HOSTNAME__"
-KEYMAP="__KEYMAP__"
-USERNAME="__USERNAME__"
-ENCRYPT="__ENCRYPT__"
-EFINUM="__EFINUM__"
-BIOSNUM="__BIOSNUM__"
+# TIMEZONE HOSTNAME KEYMAP USERNAME ENCRYPT EFINUM BIOSNUM FIRMWARE DISK CHAINLOAD CMDLINE
+# CMDLINE_FB GPU_PKGS FLATPAK come from /pwhash.env above, each quoted by printf %q: a value
+# from the install config is only ever a value here, never a line of this script
 # snap-pac would take a pre and a post snapshot around every pacman run below: a fresh system
 # would start with a row of snapshots of itself half installed, all in the boot menu
 export SNAP_PAC_SKIP=y
-FIRMWARE="__FIRMWARE__"
-DISK="__DISK__"
-CHAINLOAD="__CHAINLOAD__"
-CMDLINE="__CMDLINE__"
-CMDLINE_FB="__CMDLINE_FB__"
-GPU_PKGS="__GPU_PKGS__"
-FLATPAK="__FLATPAK__"
 
 ln -sf "/usr/share/zoneinfo/$TIMEZONE" /etc/localtime
 hwclock --systohc || true
@@ -1051,13 +1040,15 @@ CHROOT
 
 LOCALE_BASE=${LOCALE%%.*}
 PWHASH=$(printf '%s' "$PASSWORD" | openssl passwd -6 -stdin)
-printf "PWHASH='%s'\nLOCALE='%s'\nLANG_BASE='%s'\n" "$PWHASH" "$LOCALE" "$LOCALE_BASE" > /mnt/pwhash.env
-for kv in "TIMEZONE:$TIMEZONE" "HOSTNAME:$HOSTNAME" "KEYMAP:$KEYMAP" "USERNAME:$USERNAME" \
-          "ENCRYPT:$ENCRYPT" "EFINUM:$EFI_NUM" "BIOSNUM:$BIOS_NUM" "FIRMWARE:$FIRMWARE" "DISK:$DISK" "CHAINLOAD:$CHAINLOAD_WINDOWS" \
-          "CMDLINE:$CMDLINE" "CMDLINE_FB:$CMDLINE_FB" "GPU_PKGS:$GPU_PKGS" "FLATPAK:$FLATPAK"; do
-    k=${kv%%:*}; v=${kv#*:}
-    sed -i "s|__${k}__|${v}|g" /mnt/setup.sh
-done
+# the values setup.sh needs, each quoted for the shell (printf %q): whatever the install config
+# holds, a quote, $(...) or a newline in it stays part of the value
+( umask 077
+  for kv in "PWHASH=$PWHASH" "LOCALE=$LOCALE" "LANG_BASE=$LOCALE_BASE" "TIMEZONE=$TIMEZONE" "HOSTNAME=$HOSTNAME" \
+            "KEYMAP=$KEYMAP" "USERNAME=$USERNAME" "ENCRYPT=$ENCRYPT" "EFINUM=$EFI_NUM" "BIOSNUM=$BIOS_NUM" \
+            "FIRMWARE=$FIRMWARE" "DISK=$DISK" "CHAINLOAD=$CHAINLOAD_WINDOWS" "CMDLINE=$CMDLINE" \
+            "CMDLINE_FB=$CMDLINE_FB" "GPU_PKGS=$GPU_PKGS" "FLATPAK=$FLATPAK"; do
+      printf '%s=%q\n' "${kv%%=*}" "${kv#*=}"
+  done > /mnt/pwhash.env )
 chmod +x /mnt/setup.sh
 arch-chroot /mnt /setup.sh
 rm -f /mnt/setup.sh
