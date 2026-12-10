@@ -102,6 +102,21 @@ BAR_LEFT=${AEQUALYN_BAR_LEFT:-"appsmenu workspaces layouts network atelier"}
 BAR_CENTER=${AEQUALYN_BAR_CENTER:-"clock calendar media title battery volume"}
 BAR_RIGHT=${AEQUALYN_BAR_RIGHT:-"brightness cpu bluetooth temperature caffeine tray screenrecorder screenshot power clipscape settingsbutton plume altscape"}
 
+# what the config says, checked before anything is touched: each of these ends up in a
+# file name, a command or the system's own files, so only what they can really be passes
+[[ "$HOSTNAME" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]] \
+    || abort "hostname '$HOSTNAME': letters, digits and dashes, up to 63, not starting or ending with a dash"
+[[ "$USERNAME" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] \
+    || abort "username '$USERNAME': lowercase letters, digits, _ and -, up to 32, starting with a letter or _"
+case "$USERNAME" in
+    root|bin|daemon|mail|ftp|http|nobody|dbus|systemd-*|polkitd|avahi|git|sddm|uuidd)
+        abort "username '$USERNAME' is a system account: pick another one" ;;
+esac
+[[ "$TIMEZONE" =~ ^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$ ]] || abort "timezone '$TIMEZONE' is not a zone name (like Europe/Bucharest)"
+[[ "$KEYMAP" =~ ^[A-Za-z0-9_.-]+$ ]] || abort "keymap '$KEYMAP' is not a keymap name"
+[[ "$LOCALE" =~ ^[A-Za-z_]+(\.[A-Za-z0-9-]+)?(@[A-Za-z]+)?$ ]] || abort "locale '$LOCALE' is not a locale name"
+[[ "$DISK" =~ ^/dev/[A-Za-z0-9/_.-]+$ && "$DISK" != *..* ]] || abort "disk '$DISK' is not a device path"
+
 [[ $EUID -eq 0 ]] || abort "must run as root"
 # UEFI is the main target; legacy BIOS (VMs that default to it, such as GNOME
 # Boxes, older PCs) gets Limine's BIOS stage on a full-disk GPT install.
