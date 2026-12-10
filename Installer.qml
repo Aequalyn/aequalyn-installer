@@ -673,6 +673,24 @@ Scope {
     // ---- UI parts: the control center's, drawn here ------------------------
     // A group of settings: a short title, a hint, then its rows in one rounded box with
     // a hairline between them (`boxed: false` for content that brings its own frame).
+    // the panel look (Control Center -> Look -> Panels), as settings.json has it: the
+    // "installer" family's, or what all panels share; the installer's own when there is none
+    property var panelLook: ({ radius: 12, opacity: 100, border: "subtle", borderWidth: 1 })
+    FileView {
+        path: (Quickshell.env("HOME") || "") + "/.config/aequalyn/settings.json"
+        printErrors: false
+        onLoaded: {
+            try {
+                const c = JSON.parse(text()).panelLook || {}
+                const l = Object.assign({ radius: 12, opacity: 100, border: "subtle", borderWidth: 1 }, c.all || {}, c.installer || {})
+                const n = (v, lo, hi, d) => { const x = Number(v); return isFinite(x) ? Math.max(lo, Math.min(hi, Math.round(x))) : d }
+                root.panelLook = { radius: n(l.radius, 0, 32, 12), opacity: n(l.opacity, 40, 100, 100),
+                                   border: ["none", "subtle", "accent"].indexOf(l.border) >= 0 ? l.border : "subtle",
+                                   borderWidth: n(l.borderWidth, 1, 4, 1) }
+            } catch (e) {}
+        }
+    }
+
     component Group: ColumnLayout {
         id: g
         property string title: ""
@@ -704,10 +722,10 @@ Scope {
             Layout.fillWidth: true
             Layout.fillHeight: g.fill
             implicitHeight: inner.implicitHeight + (g.boxed ? 8 : 0)
-            radius: 12
-            color: g.boxed ? root.bgSurface : "transparent"
-            border.width: g.boxed ? 1 : 0
-            border.color: root.border
+            radius: root.panelLook.radius
+            color: g.boxed ? Qt.alpha(root.bgSurface, root.panelLook.opacity / 100) : "transparent"
+            border.width: g.boxed && root.panelLook.border !== "none" ? root.panelLook.borderWidth : 0
+            border.color: root.panelLook.border === "accent" ? root.accent : root.border
             ColumnLayout {
                 id: inner
                 x: g.boxed ? 4 : 0
