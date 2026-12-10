@@ -163,7 +163,16 @@ Scope {
     property string geomPath: Quickshell.env("HOME") + "/.config/aequalyn/installer-geometry.conf"
     property bool imported: false
     readonly property bool step0Valid: true
-    readonly property bool step1Valid: root.hostname.trim() !== "" && root.username.trim() !== "" && root.timezone.trim() !== "" && root.password !== "" && root.password === root.passwordConfirm
+    // the same rules apply.sh checks: these end up in files, commands and the system's own records
+    readonly property bool hostnameOk: /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/.test(root.hostname.trim())
+    readonly property bool usernameOk: /^[a-z_][a-z0-9_-]{0,31}$/.test(root.username.trim())
+        && ["root", "bin", "daemon", "mail", "ftp", "http", "nobody", "dbus", "polkitd", "avahi", "git", "sddm", "uuidd"].indexOf(root.username.trim()) < 0
+        && root.username.trim().indexOf("systemd-") !== 0
+    readonly property bool keymapOk: /^[A-Za-z0-9_.-]+$/.test(root.keymap.trim())
+    readonly property string namesProblem: !root.hostnameOk ? "The computer name takes letters, digits and dashes (not at the start or end), up to 63."
+        : !root.usernameOk ? "The username takes lowercase letters, digits, _ and -, starts with a letter, and is not a system account like root."
+        : !root.keymapOk ? "The keymap is a name like us, uk or de-latin1." : ""
+    readonly property bool step1Valid: root.hostnameOk && root.usernameOk && root.keymapOk && root.timezone.trim() !== "" && root.password !== "" && root.password === root.passwordConfirm
     readonly property bool step2Valid: root.selectedDisk !== ""
     readonly property bool step4Valid: true
     readonly property int maxAllowedStep: root.locked ? 6 : (root.imported ? 5 :
@@ -1434,6 +1443,15 @@ Scope {
                                 FieldRow { first: true; label: "Computer name"; Field { text: root.hostname; placeholder: "aequalyn"; onEdited: t => root.hostname = t } }
                                 FieldRow { label: "Your username"; Field { text: root.username; placeholder: "user"; onEdited: t => root.username = t } }
                                 FieldRow { label: "Console keymap"; Field { text: root.keymap; mono: true; placeholder: "us, uk, de…"; onEdited: t => root.keymap = t } }
+                            }
+                            Text {
+                                visible: root.namesProblem !== ""
+                                text: root.t(root.namesProblem)
+                                color: root.warn
+                                font.pixelSize: 12
+                                wrapMode: Text.WordWrap
+                                Layout.fillWidth: true
+                                Layout.leftMargin: 2
                             }
                             Group {
                                 title: root.t("Password")
