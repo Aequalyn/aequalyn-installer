@@ -248,9 +248,19 @@ PKGS+=(wlr-randr)
 UCODE=""; GPU_PKGS=""; BATTERY="no"
 DET_ENV=$(mktemp)
 bash "$AEQUALYN_ROOT/installer/aequalyn-detect" --shell > "$DET_ENV"
+# Each value is printf %q text: plain words with escaped spaces, or '' for nothing. It
+# is unquoted by hand and taken only as package names or a word, never run (no eval).
 while IFS= read -r det_line; do
     case "$det_line" in
-        UCODE=*|GPU_PKGS=*|BATTERY=*) eval "$det_line" ;;
+        UCODE=*|GPU_PKGS=*|BATTERY=*)
+            det_key=${det_line%%=*}; det_val=${det_line#*=}
+            [[ "$det_val" == "''" ]] && det_val=""
+            det_val=${det_val//\\ / }
+            if [[ "$det_val" =~ ^[A-Za-z0-9._+\ -]*$ ]]; then
+                printf -v "$det_key" '%s' "$det_val"
+            else
+                warn "hardware detection gave an odd $det_key, ignored"
+            fi ;;
     esac
 done < "$DET_ENV"
 rm -f "$DET_ENV"
