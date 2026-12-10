@@ -1196,6 +1196,30 @@ for required in install.sh bin/aequalyn-session bin/aequalyn-update installer/ae
 done
 ok "Aequalyn source tree copied to /usr/share/aequalyn"
 
+# The firewall, on from the start (Control Center -> System -> Firewall changes it):
+# Aequalyn's own table drops what comes in, but for replies, the VM/container bridges
+# and the installed apps that need it from the local network. Forwarding is left alone.
+FW_SRC=/mnt/usr/share/aequalyn/bin/aequalyn-firewall
+if [[ -f "$FW_SRC" ]] && arch-chroot /mnt pacman -Q nftables >/dev/null 2>&1; then
+    if arch-chroot /mnt python3 /usr/share/aequalyn/bin/aequalyn-firewall render > /mnt/etc/.nftables.conf.aequalyn \
+        && grep -q '^# aequalyn-firewall' /mnt/etc/.nftables.conf.aequalyn; then
+        [[ -f /mnt/etc/nftables.conf && ! -e /mnt/etc/nftables.conf.before-aequalyn ]] \
+            && cp -a /mnt/etc/nftables.conf /mnt/etc/nftables.conf.before-aequalyn
+        install -m 0644 /mnt/etc/.nftables.conf.aequalyn /mnt/etc/nftables.conf
+        rm -f /mnt/etc/.nftables.conf.aequalyn
+        if arch-chroot /mnt systemctl enable nftables.service >/dev/null 2>&1; then
+            ok "firewall on: incoming connections blocked, but for replies and local apps"
+        else
+            warn "firewall: nftables.service could not be enabled; it stays off"
+        fi
+    else
+        rm -f /mnt/etc/.nftables.conf.aequalyn
+        warn "firewall: the ruleset could not be made; it stays off (Control Center -> Firewall)"
+    fi
+else
+    warn "firewall: nftables or aequalyn-firewall missing; it stays off"
+fi
+
 # The niri compositor config is part of the user's ~/.config. Stage the whole
 # shipped niri config folder from that copied tree -- not just aequalyn.kdl --
 # so config.kdl and every aequalyn/*.kdl seed reach the installed system. An
