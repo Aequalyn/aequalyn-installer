@@ -676,6 +676,14 @@ Scope {
     // the panel look (Control Center -> Look -> Panels), as settings.json has it: the
     // "installer" family's, or what all panels share; the installer's own when there is none
     property var panelLook: ({ radius: 12, opacity: 100, border: "subtle", borderWidth: 1 })
+    property var panelLookFull: null
+    // the shell's painter, as installed beside the installer (the live ISO and every installed
+    // system have it); not there, the boxes stay plain, as they are drawn below
+    readonly property string panelBodyUrl: Quickshell.env("AEQUALYN_PANEL_BODY")
+        || "file:///usr/share/aequalyn/shell/variants/hyprland/style/PanelBody.qml"
+    readonly property var panelTheme: ({ bgBase: root.bgSurface, textPrimary: root.textPrimary, accentPrimary: root.accent,
+                                         accentCyan: root.accent, accentGreen: root.ok, accentOrange: root.warn,
+                                         accentRed: root.warn, borderColors: [] })
     FileView {
         path: (Quickshell.env("HOME") || "") + "/.config/aequalyn/settings.json"
         printErrors: false
@@ -683,6 +691,10 @@ Scope {
             try {
                 const c = JSON.parse(text()).panelLook || {}
                 const l = Object.assign({ radius: 12, opacity: 100, border: "subtle", borderWidth: 1 }, c.all || {}, c.installer || {})
+                // every part of it, for the shell's painter (ends, surface, lines, ornaments...)
+                root.panelLookFull = Object.assign({ ends: "rounded", surface: "filled", fill: "solid", lines: "solid",
+                                                     ornaments: "none", shadow: "none", pattern: "none", depth: "flat",
+                                                     gradientTo: "accent", outlineGradient: false }, l)
                 const n = (v, lo, hi, d) => { const x = Number(v); return isFinite(x) ? Math.max(lo, Math.min(hi, Math.round(x))) : d }
                 root.panelLook = { radius: n(l.radius, 0, 32, 12), opacity: n(l.opacity, 40, 100, 100),
                                    border: ["none", "subtle", "accent"].indexOf(l.border) >= 0 ? l.border : "subtle",
@@ -723,14 +735,28 @@ Scope {
             Layout.fillHeight: g.fill
             implicitHeight: inner.implicitHeight + (g.boxed ? 8 : 0)
             radius: root.panelLook.radius
-            color: g.boxed ? Qt.alpha(root.bgSurface, root.panelLook.opacity / 100) : "transparent"
-            border.width: g.boxed && root.panelLook.border !== "none" ? root.panelLook.borderWidth : 0
+            // painted by the shell's painter when it is there; plain otherwise
+            readonly property bool painted: g.boxed && painter.status === Loader.Ready && !!painter.item
+            readonly property int room: painted ? painter.item.reach + painter.item.glow : 0
+            color: g.boxed && !painted ? Qt.alpha(root.bgSurface, root.panelLook.opacity / 100) : "transparent"
+            border.width: g.boxed && !painted && root.panelLook.border !== "none" ? root.panelLook.borderWidth : 0
             border.color: root.panelLook.border === "accent" ? root.accent : root.border
+            Loader {
+                id: painter
+                anchors.fill: parent
+                z: -1
+                active: g.boxed && root.panelLookFull !== null
+                source: active ? root.panelBodyUrl : ""
+                onLoaded: {
+                    item.look = Qt.binding(() => root.panelLookFull)
+                    item.theme = Qt.binding(() => root.panelTheme)
+                }
+            }
             ColumnLayout {
                 id: inner
-                x: g.boxed ? 4 : 0
+                x: g.boxed ? 4 + parent.room : 0
                 y: g.boxed ? 4 : 0
-                width: parent.width - (g.boxed ? 8 : 0)
+                width: parent.width - (g.boxed ? 8 + 2 * parent.room : 0)
                 height: g.fill ? parent.height - (g.boxed ? 8 : 0) : implicitHeight
                 spacing: 0
             }
