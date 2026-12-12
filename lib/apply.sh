@@ -457,6 +457,7 @@ part_num() { # part_num <device> <n> -> nvme/mmcblk/loop need a 'p'
 # folder on another disk is not a dual boot. Skip old Aequalyn ESPs even when
 # they contain a copied EFI/Microsoft tree, and require the real boot manager.
 WIN_EFI=""
+WIN_PARTUUID=""
 if [[ "$CHAINLOAD_WINDOWS" == "true" && "$MODE" != "fullwipe" ]]; then
     for p in $(blkid -t TYPE=vfat -o device 2>/dev/null || true); do
         lbl=$(blkid -s LABEL -o value "$p" 2>/dev/null || true)
@@ -464,7 +465,10 @@ if [[ "$CHAINLOAD_WINDOWS" == "true" && "$MODE" != "fullwipe" ]]; then
         [[ "$p" == "$DISK"* ]] || continue
         mp=$(mktemp -d)
         if mount -o ro "$p" "$mp" 2>/dev/null; then
-            [[ -f "$mp/EFI/Microsoft/Boot/bootmgfw.efi" ]] && WIN_EFI="$p"
+            if [[ -f "$mp/EFI/Microsoft/Boot/bootmgfw.efi" ]]; then
+                WIN_EFI="$p"
+                WIN_PARTUUID=$(blkid -s PARTUUID -o value "$p" 2>/dev/null || true)
+            fi
             umount "$mp" 2>/dev/null || true
         fi
         rmdir "$mp" 2>/dev/null || true
@@ -765,7 +769,7 @@ info() { printf '\033[0;34m  INFO\033[0m    %s\n' "$*"; }
 ok()   { printf '\033[0;32m  OK\033[0m      %s\n' "$*"; }
 warn() { printf '\033[1;33m  WARN\033[0m    %s\n' "$*"; }
 
-# TIMEZONE HOSTNAME KEYMAP USERNAME ENCRYPT EFINUM BIOSNUM FIRMWARE DISK CHAINLOAD CMDLINE
+# TIMEZONE HOSTNAME KEYMAP USERNAME ENCRYPT EFINUM BIOSNUM FIRMWARE DISK CHAINLOAD WIN_PARTUUID CMDLINE
 # CMDLINE_FB GPU_PKGS FLATPAK come from /pwhash.env above, each quoted by printf %q: a value
 # from the install config is only ever a value here, never a line of this script
 # snap-pac would take a pre and a post snapshot around every pacman run below: a fresh system
@@ -1022,14 +1026,25 @@ timeout: 3
 LIMEOF
 fi
 
-if [[ -d /boot/EFI/Microsoft && "$CHAINLOAD" == "true" ]] \
-   && ! grep -qi 'Microsoft' /boot/limine.conf; then
-  cat >> /boot/limine.conf <<'WEOF'
+# The newest Limine has no chainload protocol: protocol efi, pointed straight
+# at the real Windows ESP by its PARTUUID (the copy made above is only the
+# fallback for when no PARTUUID could be read).
+if [[ "$CHAINLOAD" == "true" ]] && ! grep -qi 'Microsoft' /boot/limine.conf; then
+  if [[ -n "${WIN_PARTUUID:-}" ]]; then
+    cat >> /boot/limine.conf <<EOF
+
+/Windows Boot Manager
+    protocol: efi
+    path: uuid($WIN_PARTUUID):/EFI/Microsoft/Boot/bootmgfw.efi
+EOF
+  elif [[ -d /boot/EFI/Microsoft ]]; then
+    cat >> /boot/limine.conf <<'WEOF'
 
 /Windows Boot Manager
     protocol: efi
     path: boot():/EFI/Microsoft/Boot/bootmgfw.efi
 WEOF
+  fi
 fi
 
 # limine-update writes the OS and kernel entries but not the snapshot submenu:
@@ -1076,7 +1091,7 @@ PWHASH=$(printf '%s' "$PASSWORD" | openssl passwd -6 -stdin)
 ( umask 077
   for kv in "PWHASH=$PWHASH" "LOCALE=$LOCALE" "LANG_BASE=$LOCALE_BASE" "TIMEZONE=$TIMEZONE" "HOSTNAME=$HOSTNAME" \
             "KEYMAP=$KEYMAP" "USERNAME=$USERNAME" "ENCRYPT=$ENCRYPT" "EFINUM=$EFI_NUM" "BIOSNUM=$BIOS_NUM" \
-            "FIRMWARE=$FIRMWARE" "DISK=$DISK" "CHAINLOAD=$CHAINLOAD_WINDOWS" "CMDLINE=$CMDLINE" \
+            "FIRMWARE=$FIRMWARE" "DISK=$DISK" "CHAINLOAD=$CHAINLOAD_WINDOWS" "WIN_PARTUUID=$WIN_PARTUUID" "CMDLINE=$CMDLINE" \
             "CMDLINE_FB=$CMDLINE_FB" "GPU_PKGS=$GPU_PKGS" "FLATPAK=$FLATPAK"; do
       printf '%s=%q\n' "${kv%%=*}" "${kv#*=}"
   done > /mnt/pwhash.env )
