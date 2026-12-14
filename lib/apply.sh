@@ -1222,7 +1222,7 @@ mkdir -p /mnt/usr/share/aequalyn /mnt/etc/aequalyn
 chmod 755 /mnt/usr/share/aequalyn /mnt/etc/aequalyn 2>/dev/null || true
 cp -a "$AEQUALYN_ROOT/." /mnt/usr/share/aequalyn/
 # Fail loudly rather than reporting a successful install with no desktop tree.
-for required in install.sh bin/aequalyn-session bin/aequalyn-update installer/aequalyn-install \
+for required in install.sh bin/aequalyn-session bin/aequalyn-update bin/aequalyn-app-themes bin/aequalyn-apply-palette installer/aequalyn-install \
                 shell/variants/niri/config/niri/aequalyn.kdl \
                 variants/labwc/assets/wayland-sessions/aequalyn-labwc.desktop \
                 variants/labwc/config/labwc/autostart \
@@ -1684,13 +1684,20 @@ fi
 # Starts Hyprland; if it dies at once (a VM without 3D acceleration), retries
 # with software rendering, then without atomic modesetting. Returns to the
 # console if nothing works.
-# Put the whole ~/.local/bin directory on this user's PATH: every script linked
-# or written there (the shell helpers above, aequalyn-session-start, the bar's
-# commands) is then runnable by name, with nothing listed individually. Both
-# compositors inherit PATH from the login shell.
+# Put ~/.local/bin FIRST on this user's PATH, then /usr/share/aequalyn/bin:
+# every script linked or written there (the shell helpers above,
+# aequalyn-session-start, the bar's commands) is then runnable by name, with
+# nothing listed individually. Order matters -- the packaged copy in
+# /usr/share/aequalyn/bin must not shadow the user's current copy in
+# ~/.local/bin (install.sh / aequalyn-update refresh that one; a stale
+# system copy would silently run old helpers, e.g. aequalyn-apply-palette
+# without its newer hooks). Both compositors inherit PATH from the login
+# shell, and aequalyn-session-start enforces the same order again.
 cat > /mnt/etc/profile.d/aequalyn-path.sh <<'EOF'
-case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac
-case ":$PATH:" in *":/usr/share/aequalyn/bin:"*) ;; *) export PATH="/usr/share/aequalyn/bin:$PATH" ;; esac
+case "$PATH" in
+  "$HOME/.local/bin:/usr/share/aequalyn/bin:"*) ;;
+  *) export PATH="$HOME/.local/bin:/usr/share/aequalyn/bin:$PATH" ;;
+esac
 EOF
 cat > /mnt/usr/local/bin/aequalyn-desktop <<'EOF'
 #!/usr/bin/env bash
