@@ -678,9 +678,12 @@ repair_restore_backup() {
     while IFS= read -r f; do backups+=("$f"); done < <(ls -t "$dir"/before-update-*.tar.gz "$dir"/removed-*.tar.gz 2>/dev/null)
     (( ${#backups[@]} )) || { print_warning "No settings backups found in $dir"; return 0; }
     echo
-    print_status "Settings backups:"
-    local i
-    for i in "${!backups[@]}"; do echo "  $((i + 1)). $(basename "${backups[$i]}")"; done
+    print_status "Settings backups (newest first; times are UTC, the name carries UTC too):"
+    local i ts
+    for i in "${!backups[@]}"; do
+        ts=$(stat -c %Y "${backups[$i]}" 2>/dev/null || echo 0)
+        echo "  $((i + 1)). $(date -u -d "@$ts" '+%F %T UTC' 2>/dev/null || echo '?')  $(basename "${backups[$i]}")"
+    done
     echo "  0) None"
     local choice=""
     read -rp "Restore settings from a backup? [0-${#backups[@]}]: " choice || choice=0

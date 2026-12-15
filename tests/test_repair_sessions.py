@@ -21,6 +21,7 @@ def ok(cond, what):
 
 
 ok("repair_sessions" in SRC and "sessions)   repair_sessions" in SRC, "the sessions mode is dispatched")
+ok("date -u -d" in SRC, "backup listing shows UTC times (the ISO clock is UTC; names are UTC too)")
 ok("backup_and_clear" not in SRC and "repair_restore_backup" in SRC, "the backup restore helper exists")
 
 with tempfile.TemporaryDirectory() as td:
