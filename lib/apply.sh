@@ -355,6 +355,13 @@ if [[ $OFFLINE -eq 1 && "$SOURCE" == "auto" ]]; then
     fi
 fi
 
+# The browser that will actually be installed, and its desktop entry: the
+# choice made in the installer becomes the installed user's default below
+# (mimeapps.list), and Super/Mod+B (aequalyn-browser) follows that default.
+# Firefox may fall back to Chromium just below; Zen is AUR-only, so what is
+# installed here is Chromium and Zen becomes the default at first boot only
+# if its install lands there.
+BROWSER_INSTALLED=$BROWSER
 case "$BROWSER" in
     firefox) PKGS+=(firefox) ;;
     zen)     PKGS+=(chromium); warn "Zen Browser is an AUR package; installed post-boot when online" ;;
@@ -365,12 +372,17 @@ esac
 if [[ "$BROWSER" == "firefox" ]]; then
     if [[ $OFFLINE -eq 1 ]] && ! compgen -G "$OFFLINE_REPO/firefox-[0-9]*.pkg.tar.zst" >/dev/null; then
         warn "Firefox is not in the offline repo: Chromium is installed instead"
+        BROWSER_INSTALLED=chromium
     else
         KEPT=()
         for p in "${PKGS[@]}"; do [[ "$p" == chromium ]] || KEPT+=("$p"); done
         PKGS=("${KEPT[@]}")
     fi
 fi
+case "$BROWSER_INSTALLED" in
+    firefox) BROWSER_DESKTOP=firefox.desktop ;;
+    *)       BROWSER_DESKTOP=chromium.desktop ;;
+esac
 [[ "$FLATPAK" == "true" ]] && PKGS+=(flatpak)
 [[ -n "$EXTRA" ]] && PKGS+=($EXTRA)
 # One editor only, chosen at install time (nano or vim).
@@ -1132,6 +1144,55 @@ GID_T=$(awk -F: -v u="$USERNAME" '$1==u{print $4; exit}' /mnt/etc/passwd 2>/dev/
 mkdir -p "/mnt/home/$USERNAME"
 AEQUALYN_SEED_WEBAPPS="$SEED_WEBAPPS" AEQUALYN_WEBAPP_BROWSER="$BROWSER" \
     bash "$AEQUALYN_ROOT/install.sh" --target "/mnt/home/$USERNAME" --owner "$UID_T:$GID_T"
+# Make the browser chosen in the installer the installed user's default, so
+# xdg-open and the Super/Mod+B keybind (aequalyn-browser reads the text/html
+# default) open it from the first login. install.sh copied the shipped
+# mimeapps.list (Chromium), and Firefox replaces Chromium in the package
+# list when chosen, so rewrite the three web handlers for the browser that
+# was actually installed (BROWSER_DESKTOP, above). When the choice was Zen
+# the default stays Chromium here -- Zen is not installed yet -- and
+# first-boot flips it to Zen if its AUR install lands there.
+MIMEAPPS="/mnt/home/$USERNAME/.config/mimeapps.list"
+if [[ -f "$MIMEAPPS" ]]; then
+    if python3 - "$MIMEAPPS" "$BROWSER_DESKTOP" <<'PY'
+import sys
+path, desktop = sys.argv[1], sys.argv[2]
+wanted = ("text/html", "x-scheme-handler/http", "x-scheme-handler/https")
+try:
+    lines = open(path).read().splitlines()
+except OSError:
+    lines = ["[Default Applications]"]
+out, seen, in_default = [], set(), False
+for line in lines:
+    stripped = line.strip()
+    if stripped.startswith("["):
+        in_default = stripped == "[Default Applications]"
+    elif in_default and "=" in line:
+        key = line.split("=", 1)[0].strip()
+        if key in wanted:
+            line = f"{key}={desktop}"
+            seen.add(key)
+    out.append(line)
+missing = [m for m in wanted if m not in seen]
+if missing:
+    try:
+        at = out.index("[Default Applications]") + 1
+    except ValueError:
+        out.insert(0, "[Default Applications]")
+        at = 1
+    for m in reversed(missing):
+        out.insert(at, f"{m}={desktop}")
+open(path, "w").write("\n".join(out) + "\n")
+PY
+    then
+        chown "$UID_T:$GID_T" "$MIMEAPPS" 2>/dev/null || true
+        ok "default browser: $BROWSER_DESKTOP (Super/Mod+B opens it)"
+    else
+        warn "could not set the default browser in mimeapps.list; choose it later in Settings -> Default apps"
+    fi
+else
+    warn "no mimeapps.list for $USERNAME; the browser choice was not made the default"
+fi
 # VirtualBox and VMware guests have no usable GPU: render Hyprland with software
 # GL. install.sh just wrote the config (fresh install), so append to its
 # hyprland.lua; the final chown of the home below keeps the file the user's.
@@ -1559,7 +1620,7 @@ chmod 755 /mnt/usr/local/bin/aequalyn-* 2>/dev/null || true
 # policies; the root gate still asks before writing /etc.
 python3 - "/mnt/home/$USERNAME/.config/aequalyn/settings.json" \
     "$THEME_MODE" "$THEME_APPS" "$BAR_HEIGHT" "$BAR_OPACITY" \
-    "$BAR_LEFT" "$BAR_CENTER" "$BAR_RIGHT" <<'PY'
+    "$BAR_LEFT" "$BAR_CENTER" "$BAR_RIGHT" "${BROWSER_DESKTOP%.desktop}" <<'PY'
 import json, sys
 p = sys.argv[1]
 try: d = json.load(open(p))
@@ -1573,10 +1634,12 @@ d["appearance"].update(themeMode=sys.argv[2],
                        barOpacity=int(sys.argv[5]),
                        barLeft=left, barCenter=center, barRight=right,
                        pluginOrder=left + center + right)
-# The installed dock pins the file manager, kitty and chromium (the apps that
-# ship on every install). Aequalyn FM's desktop entry is registered above.
+# The installed dock pins the file manager, kitty and the browser that was
+# actually installed (Chromium stays pinned when Zen was chosen: Zen is not
+# installed at this point, and the shell prunes pins with no desktop entry).
+# Aequalyn FM's desktop entry is registered above.
 d.setdefault("dock", {})
-d["dock"]["pinned"] = ["aequalyn.fm", "chromium", "kitty"]
+d["dock"]["pinned"] = ["aequalyn.fm", sys.argv[9], "kitty"]
 open(p,"w").write(json.dumps(d, indent=2) + "\n")
 PY
 # settings.json above is only the seed. Once docks.json exists it is the
@@ -1745,7 +1808,12 @@ for p in limine-mkinitcpio-hook limine-snapper-sync; do
 done
 
 AUR=$(python3 -c 'import tomllib;print(tomllib.load(open("'$C'","rb")).get("packages",{}).get("aur",False))' 2>/dev/null || echo False)
-if [[ "$AUR" == "True" ]] && ping -c1 -W2 archlinux.org >/dev/null 2>&1; then
+# Zen was chosen in the installer: it is AUR-only, so bring it in here even
+# when the optional AUR set as a whole was not chosen -- otherwise the choice
+# would silently never arrive (Chromium, installed at install time, stays
+# the default browser below and Super/Mod+B keeps working either way).
+BROWSER_CHOICE=$(python3 -c 'import tomllib;print(tomllib.load(open("'$C'","rb")).get("packages",{}).get("browser","chromium"))' 2>/dev/null || echo chromium)
+if [[ "$AUR" == "True" || "$BROWSER_CHOICE" == "zen" ]] && ping -c1 -W2 archlinux.org >/dev/null 2>&1; then
     if ! command -v yay >/dev/null 2>&1; then
         pacman -S --needed --noconfirm base-devel git >/dev/null 2>&1 || true
         su -c 'cd /tmp && git clone --depth 1 https://aur.archlinux.org/yay-bin.git && cd yay-bin && makepkg -si --noconfirm' -s /bin/bash "$(id -un 1000)" >/dev/null 2>&1 || true
@@ -1755,8 +1823,12 @@ if [[ "$AUR" == "True" ]] && ping -c1 -W2 archlinux.org >/dev/null 2>&1; then
     for p in limine-mkinitcpio-hook limine-snapper-sync; do
         yay -S --needed --noconfirm "$p" >/dev/null 2>&1 || true
     done
-    mapfile -t AUR_PKGS < <(sed -e 's/#.*//' /usr/share/aequalyn/packages/aur.packages | grep -v '^$' \
-        | grep -vxE 'limine-mkinitcpio-hook|limine-snapper-sync')
+    if [[ "$AUR" == "True" ]]; then
+        mapfile -t AUR_PKGS < <(sed -e 's/#.*//' /usr/share/aequalyn/packages/aur.packages | grep -v '^$' \
+            | grep -vxE 'limine-mkinitcpio-hook|limine-snapper-sync')
+    else
+        AUR_PKGS=(zen-browser-bin)
+    fi
     (( ${#AUR_PKGS[@]} )) && yay -S --needed --noconfirm "${AUR_PKGS[@]}" >/dev/null 2>&1 || true
 fi
 # Enable the snapshot boot-menu sync once its AUR unit is present.
@@ -1776,6 +1848,21 @@ SEED_WA=$(python3 -c 'import tomllib;print(tomllib.load(open("'$C'","rb")).get("
 if [[ "$SEED_WA" == "True" && -n "$u" ]]; then
     WA_BROWSER=$(python3 -c 'import tomllib;print(tomllib.load(open("'$C'","rb")).get("packages",{}).get("browser","auto"))' 2>/dev/null || echo auto)
     su - "$u" -c "aequalyn-webapp seed --browser '$WA_BROWSER'" >/dev/null 2>&1 || true
+fi
+# The browser chosen in the installer is the user's default (what
+# Super/Mod+B and xdg-open launch) once it is installed. Chromium/Firefox
+# were made the default at install time; Zen is AUR-only, so flip the
+# default to it here, only when its desktop entry has really landed --
+# otherwise Chromium stays the default and Super/Mod+B keeps working.
+if [[ "$BROWSER_CHOICE" == "zen" && -n "$u" ]] \
+   && { [[ -f /usr/share/applications/zen.desktop ]] || [[ -f "/home/$u/.local/share/applications/zen.desktop" ]]; }; then
+    if su - "$u" -c 'xdg-mime default zen.desktop text/html x-scheme-handler/http x-scheme-handler/https' >/dev/null 2>&1; then
+        echo "aequalyn-first-boot: Zen is now the default browser"
+    else
+        echo "aequalyn-first-boot: could not make Zen the default browser; set it in Settings -> Default apps" >&2
+    fi
+elif [[ "$BROWSER_CHOICE" == "zen" ]]; then
+    echo "aequalyn-first-boot: Zen was chosen but is not installed; Chromium remains the default browser" >&2
 fi
 rm -f "$C"
 systemctl disable aequalyn-first-boot.service >/dev/null 2>&1 || true

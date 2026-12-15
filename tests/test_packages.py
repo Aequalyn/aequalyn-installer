@@ -25,14 +25,15 @@ def names(f):
 OFFLINE = [p for f in ("base", "desktop", "offline-extra", "profiles/minimal") for p in names(LISTS / f"{f}.packages")]
 
 
-def run(profiles, source="auto", net=True, browser="chromium", gpu="mesa vulkan-radeon", repo=True, unknown=(), extra=""):
+def run(profiles, source="auto", net=True, browser="chromium", gpu="mesa vulkan-radeon", repo=True, unknown=(), extra="", drop=()):
     with tempfile.TemporaryDirectory() as t:
         t = pathlib.Path(t)
         (t / "repo").mkdir(); (t / "bin").mkdir(); (t / "aq/installer").mkdir(parents=True)
         if repo:
             (t / "repo/offline.db").write_text("")
             for p in OFFLINE + ["nano"]:
-                (t / f"repo/{p}-1.0-1-x86_64.pkg.tar.zst").write_text("")
+                if p not in drop:
+                    (t / f"repo/{p}-1.0-1-x86_64.pkg.tar.zst").write_text("")
         (t / "aq/packages").symlink_to(LISTS)
         (t / "aq/installer/aequalyn-detect").write_text(f"printf 'UCODE=amd-ucode\\nGPU_PKGS=%q\\nBATTERY=no\\n' '{gpu}'\n")
         stub = {"ping": f"exit {0 if net else 1}", "pacman-key": "exit 0",
@@ -45,7 +46,7 @@ def run(profiles, source="auto", net=True, browser="chromium", gpu="mesa vulkan-
 info() {{ :; }}; ok() {{ :; }}; warn() {{ echo "WARN $*" >&2; }}; abort() {{ echo "ABORT $*"; exit 9; }}
 AEQUALYN_ROOT={t}/aq; SOURCE={source}; PROFILES="{profiles}"; BROWSER={browser}; FLATPAK=false; EXTRA="{extra}"; EDITOR=nano
 {part}
-echo "OFFLINE=$OFFLINE"; echo "PKGS=${{PKGS[*]}}"; echo "LATER=${{LATER[*]:-}}"
+echo "OFFLINE=$OFFLINE"; echo "PKGS=${{PKGS[*]}}"; echo "LATER=${{LATER[*]:-}}"; echo "DESKTOP=${{BROWSER_DESKTOP:-}}"
 '''
         r = subprocess.run(["bash", "-c", script], capture_output=True, text=True, env=dict(os.environ, PATH=f"{t}/bin:/usr/bin"))
         out = dict(l.split("=", 1) for l in r.stdout.splitlines() if "=" in l and not l.startswith("ABORT"))
@@ -71,6 +72,13 @@ rc, off, pk, later, o = run("minimal")
 ok(off == "1" and not later, f"the base system alone stays offline, and fast {later}")
 rc, off, pk, later, o = run("minimal", browser="firefox")
 ok("firefox" in pk and "chromium" not in pk, "Firefox instead of Chromium")
+ok("DESKTOP=firefox.desktop" in o, "Firefox chosen: Firefox is made the default browser")
+rc, off, pk, later, o = run("minimal")
+ok("DESKTOP=chromium.desktop" in o, "Chromium chosen: Chromium is made the default browser")
+rc, off, pk, later, o = run("minimal", browser="zen")
+ok("chromium" in pk and "DESKTOP=chromium.desktop" in o, "Zen chosen: Chromium is installed and the default until Zen lands at first boot")
+rc, off, pk, later, o = run("minimal", browser="firefox", source="offline", net=False, drop=("firefox",))
+ok("chromium" in pk and "DESKTOP=chromium.desktop" in o, "offline without Firefox: Chromium is installed and made the default")
 for gpu, lib in (("mesa vulkan-radeon", "lib32-vulkan-radeon"), ("mesa vulkan-intel", "lib32-vulkan-intel"), ("nvidia-open-dkms nvidia-utils", "lib32-nvidia-utils")):
     rc, off, pk, later, o = run("minimal gaming", gpu=gpu)
     ok(lib in pk and "lib32-mesa" in pk, f"games get this card's 32-bit driver: {lib}")
