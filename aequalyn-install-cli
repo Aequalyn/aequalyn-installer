@@ -296,6 +296,8 @@ if [[ -z "$CONFIG" ]]; then
         "casual" "dev" "creative" "gaming" "student" "work" "ai")
     profiles_v="minimal${profiles_v:+ $profiles_v}"
     browser_v=$(ui_choose "Browser" "chromium" "firefox" "zen")
+    compositor_v=$(ui_choose "Desktop (always one; boots into it)" "hyprland" "niri" "labwc")
+    gaming_v=$(ui_choose "Aequalyn Gaming session (runs on Hyprland)" "yes" "no")
     flatpak_v=$(ui_choose "Enable Flatpak?" "no" "yes")
     [[ "$flatpak_v" == "yes" ]] && flatpak_v=true || flatpak_v=false
     source_v=$(ui_choose "Package source" "auto" "offline" "online")
@@ -309,11 +311,12 @@ if [[ -z "$CONFIG" ]]; then
     # Rewrite the config with the answers (keeping the documented schema).
     python3 - "$CONFIG" "$hostname_v" "$username_v" "$timezone_v" "$keymap_v" \
                   "$disk_v" "$mode_v" "$encrypt_v" "$profiles_v" "$browser_v" \
-                  "$flatpak_v" "$source_v" "$theme_v" "$apps_v" "$editor_v" "$chain_v" <<'PY'
+                  "$flatpak_v" "$source_v" "$theme_v" "$apps_v" "$editor_v" "$chain_v" \
+                  "$compositor_v" "$gaming_v" <<'PY'
 import sys, tomllib, pathlib
 f = pathlib.Path(sys.argv[1])
 d = tomllib.loads(f.read_text())
-(h, u, tz, km, disk, mode, enc, profiles, browser, flatpak, src, theme, apps, editor, chain) = sys.argv[2:]
+(h, u, tz, km, disk, mode, enc, profiles, browser, flatpak, src, theme, apps, editor, chain, compositor, gaming) = sys.argv[2:]
 d.setdefault("system", {}).update(hostname=h, username=u, timezone=tz, keymap=km, password_set=True)
 d.setdefault("disk", {}).update(device=disk, mode=mode, encrypt=(enc=="true"))
 d.setdefault("boot", {}).update(chainload_windows=(chain=="true"))
@@ -321,6 +324,7 @@ d.setdefault("packages", {}).update(profiles=profiles.split(), browser=browser,
                                     flatpak=(flatpak=="true"), source=src,
                                     editor=editor)
 d.setdefault("aequalyn", {}).update(
+    compositor=compositor, gaming_session=(gaming=="yes"),
     theme_mode=theme, theme_apps=(apps=="true"),
     bar_left=["appsmenu", "workspaces", "layouts", "network", "atelier"],
     bar_center=["clock", "calendar", "media", "title", "battery", "volume"],
@@ -358,6 +362,7 @@ load_config "$CONFIG"
 : "${CFG_PACKAGES_BROWSER:=chromium}" "${CFG_PACKAGES_FLATPAK:=false}"
 : "${CFG_PACKAGES_AUR:=false}" "${CFG_PACKAGES_EXTRA:=}"
 : "${CFG_AGENT_LEVEL:=1}" "${CFG_AGENT_SNAPSHOT_BEFORE:=true}"
+: "${CFG_AEQUALYN_COMPOSITOR:=hyprland}" "${CFG_AEQUALYN_GAMING_SESSION:=true}"
 : "${CFG_AEQUALYN_THEME_MODE:=wallpaper}" "${CFG_AEQUALYN_THEME_APPS:=true}"
 : "${CFG_AEQUALYN_BAR_HEIGHT:=32}" "${CFG_AEQUALYN_BAR_OPACITY:=100}"
 
@@ -379,6 +384,8 @@ if [[ $DRY_RUN -eq 1 ]]; then
     printf '  disk      : %s (mode %s, encrypt %s)\n' "$CFG_DISK_DEVICE" "$CFG_DISK_MODE" "$CFG_DISK_ENCRYPT"
     printf '  packages  : source %s, profiles %s, browser %s\n' \
         "$CFG_PACKAGES_SOURCE" "$CFG_PACKAGES_PROFILES" "$CFG_PACKAGES_BROWSER"
+    printf '  desktop   : %s, gaming session %s\n' \
+        "$CFG_AEQUALYN_COMPOSITOR" "$CFG_AEQUALYN_GAMING_SESSION"
     printf '  system    : %s@%s, %s, %s\n' \
         "$CFG_SYSTEM_USERNAME" "$CFG_SYSTEM_HOSTNAME" "$CFG_SYSTEM_LOCALE" "$CFG_SYSTEM_TIMEZONE"
     printf '  aequalyn      : %s theme, bar %spx @ %s%%\n' \

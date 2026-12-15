@@ -64,14 +64,18 @@ cloud_proposal   = false
 snapshot_before  = true        # btrfs snapshot before any agent-driven change
 
 [aequalyn]
-# Which Wayland runner the installed system opens by default. All Aequalyn
-# variants, all SDDM session entries (Aequalyn, niri, labwc) and every
-# compositor package set (including labwc, niri, libinput and
-# xwayland-satellite) are always installed, so the choice can be changed later
-# at the login screen without reinstalling. The installed user is added to the
-# `input` group so the labwc gesture helper can read /dev/input.
-# "hyprland" | "niri" | "labwc"  (both is accepted and treated as hyprland for autologin)
+# The daily Wayland runner: exactly one is installed, and it is also the
+# session autologin boots into on the first boot. The other runners' configs
+# and shell trees are staged anyway, so another one can be pulled later with
+# `aequalyn install compositor <hyprland|niri|labwc|gaming>`. The installed
+# user is added to the `input` group so the labwc gesture helper can read
+# /dev/input.
+# "hyprland" | "niri" | "labwc"  (both installs every set, autologin hyprland)
 compositor   = "hyprland"
+# The Aequalyn Gaming session (gamescope console, runs on Hyprland): when
+# true its packages and greeter entry are installed too, on top of the daily
+# compositor above. Omitting the key keeps it on.
+gaming_session = true
 theme_mode   = "wallpaper"     # wallpaper | theme | light
 theme_apps   = true
 bar_height   = 32

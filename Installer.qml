@@ -127,6 +127,11 @@ Scope {
     ]
 
     property string browser: "chromium"
+    // The daily desktop is a mandatory selection (one of hyprland/niri/labwc,
+    // preselected hyprland): it decides what gets installed and which session
+    // autologin boots into. The Gaming session is optional on top of it.
+    property string compositor: "hyprland"
+    property bool gamingSession: true
     property bool flatpak: false
     property bool seedWebapps: true
     property bool installLockscreens: false
@@ -174,12 +179,15 @@ Scope {
         : !root.keymapOk ? "The keymap is a name like us, uk or de-latin1." : ""
     readonly property bool step1Valid: root.hostnameOk && root.usernameOk && root.keymapOk && root.timezone.trim() !== "" && root.password !== "" && root.password === root.passwordConfirm
     readonly property bool step2Valid: root.selectedDisk !== ""
-    readonly property bool step4Valid: true
-    readonly property int maxAllowedStep: root.locked ? 6 : (root.imported ? 5 :
+    // Packages: a desktop must always be selected -- without one there is no
+    // session to boot into (apply.sh would fall back to hyprland, but the
+    // wizard never proceeds without an explicit choice on screen).
+    readonly property bool step4Valid: ["hyprland", "niri", "labwc"].indexOf(root.compositor) >= 0
+    readonly property int maxAllowedStep: root.locked ? 6 : (root.imported ? (root.step4Valid ? 5 : 3) :
         (!root.step0Valid ? 0 :
         (!root.step1Valid ? 1 :
         (!root.step2Valid ? 2 :
-        (!root.step4Valid ? 4 : 5)))))
+        (!root.step4Valid ? 3 : 5)))))
 
     // One line in the footer saying what is still missing on the current page,
     // so a disabled Next never reads as a dead button.
@@ -189,6 +197,8 @@ Scope {
             return root.t("Hostname, username, timezone and a matching password are required to continue.");
         if (root.step === 2 && !root.step2Valid)
             return root.t("Select a target disk to continue.");
+        if (root.step === 3 && !root.step4Valid)
+            return root.t("Choose a desktop to continue.");
         return "";
     }
     property string statusText: ""
@@ -260,6 +270,10 @@ Scope {
         if (pkgs && pkgs.seedWebapps !== undefined) root.seedWebapps = (pkgs.seedWebapps === true);
         if (pkgs && pkgs.editor) root.editor = pkgs.editor;
         const ae = d.aequalyn || {};
+        // Kept verbatim even when it is not one of the three chips (e.g. the
+        // legacy "both"): step4Valid then blocks until a desktop is chosen.
+        if (ae.compositor) root.compositor = ae.compositor;
+        if (ae.gaming_session !== undefined) root.gamingSession = ae.gaming_session === true;
         if (ae.theme_mode) root.themeMode = ae.theme_mode;
         root.themeApps = ae.theme_apps !== false;
         root.imported = true;
@@ -322,6 +336,8 @@ Scope {
             "bar_left = " + arrStr(root.barLeft) + "\n" +
             "bar_center = " + arrStr(root.barCenter) + "\n" +
             "bar_right = " + arrStr(root.barRight) + "\n" +
+            'compositor = "' + root.compositor + '"\n' +
+            'gaming_session = ' + (root.gamingSession ? "true" : "false") + "\n" +
             'profile = "default"\n';
     }
 
@@ -1674,6 +1690,22 @@ Scope {
                             Layout.alignment: Qt.AlignTop
                             spacing: 12
                             Group {
+                                title: root.t("Desktop")
+                                hint: root.t("One must be chosen: the computer boots into it. The others can be installed later with aequalyn install compositor <name>.")
+                                boxed: false
+                                Chips {
+                                    options: [{ key: "hyprland", label: "Hyprland" }, { key: "niri", label: "Niri" }, { key: "labwc", label: "Labwc" }]
+                                    current: root.compositor
+                                    onChosen: key => root.compositor = key
+                                }
+                                ToggleRow {
+                                    title: root.t("Aequalyn Gaming")
+                                    sub: root.t("The gamescope console session (runs on Hyprland)")
+                                    checked: root.gamingSession
+                                    onToggled: v => root.gamingSession = v
+                                }
+                            }
+                            Group {
                                 title: root.t("Browser")
                                 boxed: false
                                 Chips {
@@ -1814,6 +1846,7 @@ Scope {
                                 InfoRow { label: "Disk"; value: root.selectedDisk + "  ·  " + root.modeLabel(root.mode) }
                                 InfoRow { label: "Encryption"; value: root.encrypt ? root.t("On (LUKS2)") : root.t("Off") }
                                 InfoRow { label: "Profiles"; value: root.selectedProfiles().map(root.profName).join(", ") }
+                                InfoRow { label: "Desktop"; value: root.cap(root.compositor) + (root.gamingSession ? "  ·  + " + root.t("Gaming session") : "") }
                                 InfoRow { label: "Apps"; value: root.cap(root.browser) + "  ·  " + root.cap(root.editor) + (root.flatpak ? "  ·  Flatpak" : "") }
                                 InfoRow { label: "Colours"; value: root.themeMode === "theme" ? root.t("From a theme") : root.themeMode === "light" ? root.t("From the wallpaper, light") : root.t("From the wallpaper") }
                             }

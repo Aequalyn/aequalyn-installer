@@ -90,6 +90,11 @@ EDITOR=${PACKAGES_EDITOR:-nano}
 SNAPSHOT_BEFORE=${AGENT_SNAPSHOT_BEFORE:-true}
 COMPOSITOR=${AEQUALYN_COMPOSITOR:-hyprland}
 [[ $COMPOSITOR == hyprland || $COMPOSITOR == niri || $COMPOSITOR == labwc || $COMPOSITOR == both ]] || COMPOSITOR=hyprland
+# The Aequalyn Gaming session is optional (chosen in the wizard): only when
+# selected do its packages (gaming-session.packages, on Hyprland underneath)
+# and its greeter entry land. Install.tomls predating the choice get it on.
+GAMING_SESSION=${AEQUALYN_GAMING_SESSION:-true}
+[[ $GAMING_SESSION == true ]] || GAMING_SESSION=false
 THEME_MODE=${AEQUALYN_THEME_MODE:-wallpaper}
 THEME_APPS=${AEQUALYN_THEME_APPS:-true}
 BAR_HEIGHT=${AEQUALYN_BAR_HEIGHT:-32}
@@ -229,24 +234,45 @@ read_list() { # read_list <file> -> package names
 PKGS=()
 LATER=()       # chosen, and not to be had now: aequalyn-add-packages gets them later
 PKGS+=($(read_list "$AEQUALYN_ROOT/packages/base.packages"))
-# Common desktop packages, plus EVERY compositor set. Every install carries
-# all session entries and all shell trees, so a user can switch runners at
-# the greeter on a later boot without reinstalling or missing labwc, niri,
-# xwayland-satellite or its portal backends. `compositor` only picks the
-# default session / autologin value. Older bundles without the split lists
-# fall back to the combined desktop.packages.
+# Common desktop packages, plus the CHOSEN compositor's set. The selection
+# is mandatory (the wizard always writes one; hyprland is the fallback for
+# install.tomls predating it), and it decides both the packages installed
+# here and the first-boot autologin session below -- they must agree, or a
+# niri-only install would autologin into a missing Hyprland. `both` in a
+# hand-written install.toml still installs every set. The optional Gaming
+# session runs on Hyprland, so selecting it brings the Hyprland set too
+# when another compositor is the daily one. Everything else (all configs,
+# shell trees, the /usr/share tree) is staged for every runner regardless,
+# so another compositor can be pulled later with
+# `aequalyn install compositor <hyprland|niri|labwc|gaming>`.
+# Older bundles without the split lists fall back to desktop.packages.
 if [[ -f "$AEQUALYN_ROOT/packages/desktop-common.packages" ]]; then
     PKGS+=($(read_list "$AEQUALYN_ROOT/packages/desktop-common.packages"))
-    PKGS+=($(read_list "$AEQUALYN_ROOT/packages/compositor-hyprland.packages"))
-    PKGS+=($(read_list "$AEQUALYN_ROOT/packages/compositor-niri.packages"))
-    # labwc variant: compositor, libinput (+ tools), swayidle, wlsunset, wtype.
-    # The user is added to the `input` group below so aequalyn-gestures can
-    # read /dev/input. Older bundles without this list still install labwc.
-    if [[ -f "$AEQUALYN_ROOT/packages/compositor-labwc.packages" ]]; then
-        PKGS+=($(read_list "$AEQUALYN_ROOT/packages/compositor-labwc.packages"))
-    else
+    _comp_list() { read_list "$AEQUALYN_ROOT/packages/compositor-$1.packages"; }
+    case "$COMPOSITOR" in
+        niri)     PKGS+=($(_comp_list niri)) ;;
+        labwc)    PKGS+=($(_comp_list labwc)) ;;
+        both)     PKGS+=($(_comp_list hyprland)); PKGS+=($(_comp_list niri)); PKGS+=($(_comp_list labwc)) ;;
+        *)        PKGS+=($(_comp_list hyprland)) ;;
+    esac
+    # Older bundles without the labwc list still install labwc when chosen.
+    # (The user is added to the `input` group below either way, for labwc's
+    # gestures and the gaming pad.)
+    if [[ "$COMPOSITOR" == "labwc" || "$COMPOSITOR" == "both" ]] \
+       && ! compgen -G "$AEQUALYN_ROOT/packages/compositor-labwc.packages" >/dev/null; then
         PKGS+=(labwc libinput)
     fi
+    if [[ $GAMING_SESSION == "true" ]]; then
+        if [[ "$COMPOSITOR" != "hyprland" && "$COMPOSITOR" != "both" ]]; then
+            PKGS+=($(_comp_list hyprland))
+        fi
+        if [[ -f "$AEQUALYN_ROOT/packages/gaming-session.packages" ]]; then
+            PKGS+=($(read_list "$AEQUALYN_ROOT/packages/gaming-session.packages"))
+        else
+            PKGS+=(gamescope python-evdev wtype)
+        fi
+    fi
+    unset -f _comp_list
 else
     PKGS+=($(read_list "$AEQUALYN_ROOT/packages/desktop.packages"))
     PKGS+=(labwc libinput)
@@ -1677,23 +1703,42 @@ PY
 # without the greeter, and Relogin stays off so a desktop that cannot start
 # lands on the greeter instead of looping. Hyprland's own session file is the
 # fallback when the Aequalyn one is missing.
-for entry in aequalyn aequalyn-niri aequalyn-gaming; do
-    src=$AEQUALYN_ROOT/assets/wayland-sessions/$entry.desktop
-    [[ -f $src ]] && install -Dm644 "$src" "/mnt/usr/share/wayland-sessions/$entry.desktop"
+# Greeter entries for the chosen daily compositor only (plus every runner
+# for the legacy `both`), and for the Gaming session only when it was
+# chosen. Unchosen runners get their entry when pulled later with
+# `aequalyn install compositor <name>`. The autologin session below is
+# picked from the same $COMPOSITOR, so first boot lands in the desktop
+# that was actually installed.
+_entries=()
+case "$COMPOSITOR" in
+    niri)     _entries+=(aequalyn-niri) ;;
+    labwc)    _entries+=(aequalyn-labwc) ;;
+    both)     _entries+=(aequalyn aequalyn-niri aequalyn-labwc) ;;
+    *)        _entries+=(aequalyn) ;;
+esac
+[[ $GAMING_SESSION == "true" ]] && _entries+=(aequalyn-gaming)
+for entry in "${_entries[@]}"; do
+    if [[ "$entry" == "aequalyn-labwc" ]]; then
+        # The labwc entry ships inside the labwc variant, not assets/.
+        src=$AEQUALYN_ROOT/variants/labwc/assets/wayland-sessions/$entry.desktop
+        if [[ -f $src ]]; then
+            install -Dm644 "$src" "/mnt/usr/share/wayland-sessions/$entry.desktop"
+            mkdir -p /mnt/etc/wayland-sessions
+            install -Dm644 "$src" "/mnt/etc/wayland-sessions/$entry.desktop"
+        else
+            warn "labwc session entry missing from the tree; the labwc session will not be offered"
+        fi
+    else
+        src=$AEQUALYN_ROOT/assets/wayland-sessions/$entry.desktop
+        [[ -f $src ]] && install -Dm644 "$src" "/mnt/usr/share/wayland-sessions/$entry.desktop"
+    fi
 done
-# Aequalyn Gaming: the controller's buttons become keys in the console, through a
-# virtual keyboard the user at the seat may create (bin/aequalyn-pad).
-_pad_rule=$AEQUALYN_ROOT/assets/udev/71-aequalyn-pad.rules
-[[ -f $_pad_rule ]] && install -Dm644 "$_pad_rule" /mnt/etc/udev/rules.d/71-aequalyn-pad.rules
-# labwc session entry: the greeter offers "Aequalyn (labwc)" on every install.
-# The desktop file ships inside the labwc variant; install it onto the target.
-_labwc_session=$AEQUALYN_ROOT/variants/labwc/assets/wayland-sessions/aequalyn-labwc.desktop
-if [[ -f $_labwc_session ]]; then
-    install -Dm644 "$_labwc_session" /mnt/usr/share/wayland-sessions/aequalyn-labwc.desktop
-    mkdir -p /mnt/etc/wayland-sessions
-    install -Dm644 "$_labwc_session" /mnt/etc/wayland-sessions/aequalyn-labwc.desktop
-else
-    warn "labwc session entry missing from the tree; the labwc session will not be offered"
+unset _entries
+if [[ $GAMING_SESSION == "true" ]]; then
+    # Aequalyn Gaming: the controller's buttons become keys in the console, through a
+    # virtual keyboard the user at the seat may create (bin/aequalyn-pad).
+    _pad_rule=$AEQUALYN_ROOT/assets/udev/71-aequalyn-pad.rules
+    [[ -f $_pad_rule ]] && install -Dm644 "$_pad_rule" /mnt/etc/udev/rules.d/71-aequalyn-pad.rules
 fi
 # The greeter lists Aequalyn's sessions only: SDDM reads /usr/local/share before
 # /usr/share, so Hidden=true copies shadow the bare compositor entries (the

@@ -25,7 +25,7 @@ def names(f):
 OFFLINE = [p for f in ("base", "desktop", "offline-extra", "profiles/minimal") for p in names(LISTS / f"{f}.packages")]
 
 
-def run(profiles, source="auto", net=True, browser="chromium", gpu="mesa vulkan-radeon", repo=True, unknown=(), extra="", drop=()):
+def run(profiles, source="auto", net=True, browser="chromium", gpu="mesa vulkan-radeon", repo=True, unknown=(), extra="", drop=(), compositor="hyprland", gaming=True):
     with tempfile.TemporaryDirectory() as t:
         t = pathlib.Path(t)
         (t / "repo").mkdir(); (t / "bin").mkdir(); (t / "aq/installer").mkdir(parents=True)
@@ -45,6 +45,7 @@ def run(profiles, source="auto", net=True, browser="chromium", gpu="mesa vulkan-
         script = f'''set -Eeuo pipefail
 info() {{ :; }}; ok() {{ :; }}; warn() {{ echo "WARN $*" >&2; }}; abort() {{ echo "ABORT $*"; exit 9; }}
 AEQUALYN_ROOT={t}/aq; SOURCE={source}; PROFILES="{profiles}"; BROWSER={browser}; FLATPAK=false; EXTRA="{extra}"; EDITOR=nano
+COMPOSITOR={compositor}; GAMING_SESSION={"true" if gaming else "false"}
 {part}
 echo "OFFLINE=$OFFLINE"; echo "PKGS=${{PKGS[*]}}"; echo "LATER=${{LATER[*]:-}}"; echo "DESKTOP=${{BROWSER_DESKTOP:-}}"
 '''
@@ -79,6 +80,21 @@ rc, off, pk, later, o = run("minimal", browser="zen")
 ok("chromium" in pk and "DESKTOP=chromium.desktop" in o, "Zen chosen: Chromium is installed and the default until Zen lands at first boot")
 rc, off, pk, later, o = run("minimal", browser="firefox", source="offline", net=False, drop=("firefox",))
 ok("chromium" in pk and "DESKTOP=chromium.desktop" in o, "offline without Firefox: Chromium is installed and made the default")
+# the mandatory daily-compositor selection (+ optional gaming session)
+rc, off, pk, later, o = run("minimal", compositor="hyprland")
+ok(rc == 0 and {"hyprland", "gamescope", "python-evdev"} <= pk and not {"niri", "labwc"} & pk, "Hyprland+Gaming: hyprland and the gaming session, no other runner")
+rc, off, pk, later, o = run("minimal", compositor="hyprland", gaming=False)
+ok(rc == 0 and "hyprland" in pk and not {"gamescope", "python-evdev", "niri", "labwc"} & pk, "Hyprland only: no gaming session packages, no other runner")
+rc, off, pk, later, o = run("minimal", compositor="niri")
+ok(rc == 0 and {"niri", "hyprland", "gamescope"} <= pk and "labwc" not in pk, "Niri+Gaming: niri daily, hyprland brought in for gaming, no labwc")
+rc, off, pk, later, o = run("minimal", compositor="niri", gaming=False)
+ok(rc == 0 and "niri" in pk and not {"hyprland", "gamescope", "labwc"} & pk, "Niri only: no hyprland, no gaming, no labwc")
+rc, off, pk, later, o = run("minimal", compositor="labwc", gaming=False)
+ok(rc == 0 and {"labwc", "libinput", "wtype"} <= pk and not {"hyprland", "gamescope", "niri"} & pk, "Labwc only: labwc set (incl. its wtype), no hyprland/gaming/niri")
+rc, off, pk, later, o = run("minimal", compositor="labwc")
+ok(rc == 0 and {"labwc", "hyprland", "gamescope"} <= pk and "niri" not in pk, "Labwc+Gaming: labwc daily, hyprland for gaming, no niri")
+rc, off, pk, later, o = run("minimal", compositor="both", gaming=False)
+ok(rc == 0 and {"hyprland", "niri", "labwc"} <= pk and "gamescope" not in pk, "both (legacy): every runner, gaming only when chosen")
 for gpu, lib in (("mesa vulkan-radeon", "lib32-vulkan-radeon"), ("mesa vulkan-intel", "lib32-vulkan-intel"), ("nvidia-open-dkms nvidia-utils", "lib32-nvidia-utils")):
     rc, off, pk, later, o = run("minimal gaming", gpu=gpu)
     ok(lib in pk and "lib32-mesa" in pk, f"games get this card's 32-bit driver: {lib}")
@@ -88,5 +104,9 @@ ok(rc == 0 and "krita" not in pk and "krita" in later and "gimp" in pk, "a name 
 ok(run("minimal nonsense")[0] == 0, "nor does an unknown profile")
 ok(run("minimal dev", repo=False, net=False)[0] == 9, "with neither internet nor the ISO's packages it stops, and says so")
 ok("PACKAGES_SEED_WEBAPPS" in SRC, "seed_webapps is read as install.toml writes it")
+ok("GAMING_SESSION=${AEQUALYN_GAMING_SESSION:-true}" in SRC, "the gaming-session choice is read as install.toml writes it (on when absent)")
+ok("niri)     SDDM_SESSION=aequalyn-niri" in SRC and "labwc)    SDDM_SESSION=aequalyn-labwc" in SRC,
+   "first-boot autologin follows the chosen compositor, so a niri/labwc-only install boots its own session")
+ok('_entries+=(aequalyn-gaming)' in SRC, "the gaming greeter entry is installed only when the gaming session was chosen")
 print(f"packages: {n} checks, {fails} failures")
 sys.exit(1 if fails else 0)
