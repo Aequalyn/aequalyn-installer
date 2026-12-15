@@ -99,7 +99,10 @@ the first chosen one (Hyprland, then niri, then labwc) on the first boot. **Aequ
 choice: when selected it brings the Hyprland set it runs on (in the background, when
 another runner is the daily one), its packages and its login entry. Another runner can be
 pulled later with `aequalyn install compositor <hyprland|niri|labwc|gaming>` — it stages
-that session's configs and shell into the home too, no reinstall. The
+that session's configs and shell into the home too, no reinstall. Removal works the same
+way in reverse (`aequalyn remove compositor <name>`), except the boot session, the last
+daily one, and — until another compositor is the boot session — the ISO-installed
+one(s) can never be removed. The
 user is added to the `input` group, so labwc's touchpad gestures can read the touchpad, and a
 udev rule lets the user at the seat create the virtual keyboard through which Aequalyn
 Gaming's controller types. The **Gamer** profile adds Steam, Lutris, Wine, GameMode, MangoHud
