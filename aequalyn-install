@@ -11,6 +11,14 @@ SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 AEQUALYN_INSTALLER_DIR="$SELF_DIR"
 export AEQUALYN_INSTALLER_DIR
 
+# `aequalyn install compositor <name>` lands here when an older `aequalyn`
+# dispatcher (the one sudo resolves from /usr/local/bin) forwards the words
+# to the wizard launcher: pull that runner instead of showing the wizard or
+# passing the words on to quickshell (which only errors out on them).
+if [[ "${1:-}" == "compositor" ]]; then
+    exec aequalyn-add-packages --compositor "${2:-}"
+fi
+
 # Scripted UI self-test: mock detect/apply, a window that pops up and drives
 # itself through Install -> Failure -> Retry -> Success. See tests/e2e.sh.
 for arg in "$@"; do
@@ -62,6 +70,15 @@ for arg in "$@"; do
             ;;
     esac
 done
+
+# Anything else left is not a wizard argument: say so here instead of
+# forwarding it to quickshell, whose "arguments were not expected" error
+# gives no hint where it came from.
+if [[ $# -gt 0 && "${1:-}" != "--gate" ]]; then
+    echo "aequalyn-install: unknown argument(s): $*" >&2
+    echo "usage: aequalyn-install [--config FILE] [--repair|--detect|--dry-run] | compositor <hyprland|niri|labwc|gaming>" >&2
+    exit 2
+fi
 
 # Recover the graphical session env when invoked via plain sudo (which drops it).
 if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then

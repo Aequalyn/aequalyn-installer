@@ -1554,6 +1554,13 @@ fi
 
 cp "$CONFIG" /mnt/etc/aequalyn/install.toml
 printf 'Aequalyn %s\n' "$(cat "$AEQUALYN_ROOT/VERSION" 2>/dev/null || echo 0.0)" > /mnt/etc/aequalyn/release
+# The daily compositors this install ships with, and that the ISO put them
+# there: `aequalyn remove compositor` may never remove the base ones (nor
+# the last daily one left). Pulls/removals later update daily-compositors;
+# base-compositors never changes.
+printf '%s\n' "$COMPOSITORS" > /mnt/etc/aequalyn/base-compositors
+printf '%s\n' "$COMPOSITORS" > /mnt/etc/aequalyn/daily-compositors
+chmod 644 /mnt/etc/aequalyn/base-compositors /mnt/etc/aequalyn/daily-compositors
 
 # Installer tools live in /usr/local/bin on the target so the installed user can
 # run aequalyn-install / aequalyn-update / aequalyn-detect / aequalyn-repair
@@ -1569,6 +1576,12 @@ for f in "$AEQUALYN_ROOT"/bin/aequalyn-*; do
     [[ -f "$f" ]] || continue
     install -m 0755 "$f" "/mnt/usr/local/bin/$(basename "$f")"
 done
+# The dispatcher itself (bin/aequalyn, no dash suffix -- the loop above
+# misses it): sudo resolves commands from /usr/local/bin (its secure_path
+# has neither ~/.local/bin nor /usr/share/aequalyn/bin), so without this
+# copy `sudo aequalyn install compositor <name>` runs whatever stale
+# dispatcher an older install left there -- or nothing at all.
+[[ -f "$AEQUALYN_ROOT/bin/aequalyn" ]] && install -m 0755 "$AEQUALYN_ROOT/bin/aequalyn" "/mnt/usr/local/bin/aequalyn"
 # The labwc variant's helper scripts (aequalyn-gestures, aequalyn-labwc-apply,
 # aequalyn-labwc-theme, aequalyn-labwc-monitors, aequalyn-labwc-workspace(s),
 # aequalyn-labwc-binds, aequalyn-shell-labwc, aequalyn-idle-labwc,

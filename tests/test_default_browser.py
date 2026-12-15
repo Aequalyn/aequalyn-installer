@@ -83,5 +83,16 @@ ok("xdg-mime default zen.desktop text/html" in fb,
 ok("/usr/share/applications/zen.desktop" in fb,
    "the default flips only once Zen's desktop entry really exists")
 
+# the dispatcher copy sudo resolves: the plain `aequalyn` (no dash suffix)
+# must be installed to /usr/local/bin explicitly, or `sudo aequalyn install
+# compositor <name>` runs a stale dispatcher (or none) -- sudo's secure_path
+# has neither ~/.local/bin nor /usr/share/aequalyn/bin.
+ok('install -m 0755 "$AEQUALYN_ROOT/bin/aequalyn" "/mnt/usr/local/bin/aequalyn"' in SRC,
+   "apply.sh installs the plain aequalyn dispatcher into /usr/local/bin")
+WIZ = (ROOT / "aequalyn-install").read_text()
+ok('exec aequalyn-add-packages --compositor "${2:-}"' in WIZ,
+   "the wizard launcher hands `compositor` to aequalyn-add-packages instead of quickshell")
+ok("unknown argument(s)" in WIZ, "the wizard launcher rejects unknown arguments itself")
+
 print(f"default browser: {n} checks, {fails} failures")
 sys.exit(1 if fails else 0)
