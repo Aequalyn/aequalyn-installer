@@ -7,6 +7,8 @@
 #   aequalyn-repair --mode keyring    ... then refresh the Arch Linux keyring
 #   aequalyn-repair --mode kernel     ... then reinstall the kernel(s) and rebuild the boot files
 #   aequalyn-repair --mode bootloader ... then reinstall Limine and its boot entries
+#   aequalyn-repair --mode sessions   ... then reinstall compositor(s) (at least one daily;
+#                                       gaming only on top) and offer a settings-backup restore
 #   aequalyn-repair --mode manual     ... then go straight into a chroot shell
 
 set -euo pipefail
@@ -26,7 +28,7 @@ SELECTED_PARTITION=""
 ENCRYPTED_DISK=false
 ROOT_DEVICE=""
 CRYPT_NAME="cryptroot"
-MOUNT_POINT="/mnt"
+MOUNT_POINT=${AEQUALYN_REPAIR_MOUNT:-/mnt}
 FILESYSTEM=""
 MODE=""
 
@@ -515,6 +517,188 @@ repair_bootloader() {
         || { print_error "mkinitcpio failed; run the kernel repair"; return 1; }
 }
 
+# 4. the shells themselves: every compositor removed (by hand, by a rogue
+#    script, by an accident) -- reinstall the chosen ones (packages from the
+#    mirrors, or from this ISO's offline repository), restage their home
+#    files, put their login entries back, and offer a settings restore
+#    from ~/.local/state/aequalyn/backups/. At least one daily compositor
+#    is mandatory (gaming alone is not a desktop), as everywhere else.
+repair_sessions() {
+    local tree=""
+    tree=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null && pwd || true)
+    [[ -f "$tree/install.sh" ]] || tree=/usr/share/aequalyn
+    tree=${AEQUALYN_REPAIR_TREE:-$tree}
+    [[ -f "$tree/install.sh" ]] || { print_error "The Aequalyn tree (install.sh) was not found; run this from the live ISO"; return 1; }
+
+    # the installed system's first user account and its home (in the mount)
+    local tuser="" tuid="" tgid="" thomefield="" thome=""
+    if [[ -f "$MOUNT_POINT/etc/passwd" ]]; then
+        IFS=: read -r tuser _ tuid tgid _ thomefield _ < <(awk -F: '$3 >= 1000 && $3 < 65534 { print; exit }' "$MOUNT_POINT/etc/passwd")
+        thome="$MOUNT_POINT$thomefield"
+    fi
+    if [[ -z "$tuser" || ! -d "$thome" ]]; then
+        print_error "No user account/home found on this system"
+        return 1
+    fi
+    print_status "User $tuser (home $thomefield)"
+
+    # which compositors (at least one daily; gaming only on top)
+    local sel=() gaming=false ans
+    while (( ${#sel[@]} == 0 )); do
+        read -rp "Compositors to reinstall (hyprland niri labwc gaming, space separated; Enter = all): " ans || ans=""
+        [[ -z "$ans" ]] && ans="hyprland niri labwc gaming"
+        sel=(); gaming=false
+        local w
+        for w in $ans; do
+            case "$w" in
+                hyprland|niri|labwc) case " ${sel[*]} " in *" $w "*) ;; *) sel+=("$w") ;; esac ;;
+                gaming) gaming=true ;;
+                *) print_warning "Unknown: $w (skipped)" ;;
+            esac
+        done
+        if (( ${#sel[@]} == 0 )); then
+            print_error "Choose at least one daily compositor (hyprland, niri or labwc) -- gaming alone is not a desktop"
+        fi
+    done
+    # fixed order, as everywhere else
+    local ordered="" c
+    for c in hyprland niri labwc; do case " ${sel[*]} " in *" $c "*) ordered+="$c " ;; esac; done
+    sel=($ordered)
+
+    # their packages (gaming brings the Hyprland set it runs on)
+    local pkgs=() p
+    _read_list() { sed -e 's/#.*//' -e 's/[[:space:]]//g' "$tree/packages/$1.packages" 2>/dev/null | grep -v '^$' || true; }
+    for c in "${sel[@]}"; do pkgs+=($(_read_list "compositor-$c")); done
+    if [[ $gaming == "true" ]]; then
+        case " ${sel[*]} " in *" hyprland "*) ;; *) pkgs+=($(_read_list compositor-hyprland)) ;; esac
+        pkgs+=($(_read_list gaming-session))
+    fi
+    pkgs=($(printf '%s\n' "${pkgs[@]}" | sort -u))
+    print_status "Installing ${pkgs[*]}..."
+    if online; then
+        arch-chroot "$MOUNT_POINT" pacman -Sy --needed --noconfirm "${pkgs[@]}" \
+            || { print_error "Installing the compositor packages failed; read the messages above"; return 1; }
+    elif [[ -d /var/cache/offline-repo ]]; then
+        print_warning "No internet connection: installing from this ISO's offline repository"
+        local stage="$MOUNT_POINT/var/cache/aequalyn-repair-repo"
+        rm -rf "$stage"; mkdir -p "$(dirname "$stage")"
+        cp -a /var/cache/offline-repo "$stage" || { print_error "Could not stage the offline repository"; return 1; }
+        if ! arch-chroot "$MOUNT_POINT" sh -c "cp /etc/pacman.conf /tmp/pacman-repair.conf && printf '\n[aequalyn-offline]\nServer = file:///var/cache/aequalyn-repair-repo\nSigLevel = Never\n' >> /tmp/pacman-repair.conf && pacman --config /tmp/pacman-repair.conf -Sy --needed --noconfirm ${pkgs[*]}"; then
+            rm -rf "$stage"
+            print_error "Installing the compositor packages failed; read the messages above"
+            return 1
+        fi
+        rm -rf "$stage"
+        arch-chroot "$MOUNT_POINT" rm -f /tmp/pacman-repair.conf 2>/dev/null || true
+    else
+        print_error "No internet connection, and this ISO carries no offline repository; connect first"
+        return 1
+    fi
+
+    # their home files: shell tree(s) and compositor config(s) into the
+    # user's home, from this ISO's tree (never the target's own copy)
+    print_status "Staging the session(s) into $thome..."
+    local new_sel=("${sel[@]}")
+    if [[ $gaming == "true" ]]; then case " ${sel[*]} " in *" hyprland "*) ;; *) new_sel+=(hyprland) ;; esac; fi
+    local hypr_arg=""
+    case " ${new_sel[*]} " in *" hyprland "*) hypr_arg="--with-hypr" ;; esac
+    if ! AEQUALYN_COMPOSITORS="${sel[*]}" AEQUALYN_GAMING_SESSION="$gaming" \
+        bash "$tree/install.sh" --target "$thome" --owner "$tuid:$tgid" $hypr_arg; then
+        print_error "Staging the session home failed; read the messages above"
+        return 1
+    fi
+
+    # their login entries in the target, and the pad rule for gaming
+    local entry_src
+    for c in "${sel[@]}" $([[ $gaming == "true" ]] && echo gaming); do
+        case "$c" in
+            labwc)
+                entry_src="$tree/variants/labwc/assets/wayland-sessions/aequalyn-labwc.desktop"
+                install -Dm644 "$entry_src" "$MOUNT_POINT/usr/share/wayland-sessions/aequalyn-labwc.desktop" 2>/dev/null || true
+                install -Dm644 "$entry_src" "$MOUNT_POINT/etc/wayland-sessions/aequalyn-labwc.desktop" 2>/dev/null || true
+                ;;
+            gaming)
+                install -Dm644 "$tree/assets/wayland-sessions/aequalyn-gaming.desktop" \
+                    "$MOUNT_POINT/usr/share/wayland-sessions/aequalyn-gaming.desktop" 2>/dev/null || true
+                install -Dm644 "$tree/assets/udev/71-aequalyn-pad.rules" \
+                    "$MOUNT_POINT/etc/udev/rules.d/71-aequalyn-pad.rules" 2>/dev/null || true
+                ;;
+            hyprland) entry_src="$tree/assets/wayland-sessions/aequalyn.desktop" ;;
+            niri)     entry_src="$tree/assets/wayland-sessions/aequalyn-niri.desktop" ;;
+        esac
+        [[ "$c" == "labwc" || "$c" == "gaming" ]] || \
+            install -Dm644 "$entry_src" "$MOUNT_POINT/usr/share/wayland-sessions/$(basename "$entry_src")" 2>/dev/null || true
+    done
+
+    # autologin boots into the first chosen daily, and the state records
+    # match what is installed now
+    local first_entry="" c2
+    case "${sel[0]}" in
+        hyprland) first_entry=aequalyn ;;
+        niri)     first_entry=aequalyn-niri ;;
+        labwc)    first_entry=aequalyn-labwc ;;
+    esac
+    mkdir -p "$MOUNT_POINT/etc/sddm.conf.d"
+    if [[ -f "$MOUNT_POINT/etc/sddm.conf.d/aequalyn-autologin.conf" ]] \
+       && grep -q '^Session=' "$MOUNT_POINT/etc/sddm.conf.d/aequalyn-autologin.conf"; then
+        sed -i "s|^Session=.*|Session=$first_entry|" "$MOUNT_POINT/etc/sddm.conf.d/aequalyn-autologin.conf"
+    else
+        printf '[Autologin]\nUser=%s\nSession=%s\nRelogin=false\n' "$tuser" "$first_entry" \
+            > "$MOUNT_POINT/etc/sddm.conf.d/aequalyn-autologin.conf"
+    fi
+    arch-chroot "$MOUNT_POINT" systemctl enable sddm.service >/dev/null 2>&1 || true
+    mkdir -p "$MOUNT_POINT/etc/aequalyn"
+    local now_daily=""
+    for c2 in hyprland niri labwc; do
+        if arch-chroot "$MOUNT_POINT" pacman -Qq "$c2" >/dev/null 2>&1 \
+           && { [[ "$c2" != "hyprland" ]] || [[ " ${sel[*]} " == *" hyprland "* ]] \
+                || [[ $gaming == "false" ]] \
+                || grep -q '^Session=aequalyn$' "$MOUNT_POINT/etc/sddm.conf.d/aequalyn-autologin.conf" 2>/dev/null; }; then
+            now_daily+="$c2 "
+        fi
+    done
+    now_daily=$(echo ${now_daily%})
+    [[ -n "$now_daily" ]] || now_daily="${sel[*]}"
+    printf '%s\n' "$now_daily" > "$MOUNT_POINT/etc/aequalyn/daily-compositors"
+    if [[ ! -f "$MOUNT_POINT/etc/aequalyn/base-compositors" ]]; then
+        # no record of the ISO choice survived: the recovered daily set is it
+        printf '%s\n' "${sel[*]}" > "$MOUNT_POINT/etc/aequalyn/base-compositors"
+    fi
+    chmod 644 "$MOUNT_POINT/etc/aequalyn/daily-compositors" "$MOUNT_POINT/etc/aequalyn/base-compositors" 2>/dev/null || true
+    print_success "Compositor(s) reinstalled: ${sel[*]}$([[ $gaming == "true" ]] && echo ' and gaming')"
+
+    # offer the settings backup restore (best effort; never fails the repair)
+    repair_restore_backup "$thome" "$tuid:$tgid" || true
+}
+
+repair_restore_backup() {
+    local home=$1 owner=$2 dir="$1/.local/state/aequalyn/backups"
+    [[ -d "$dir" ]] || { print_warning "No settings backups in $dir yet"; return 0; }
+    local backups=() f
+    while IFS= read -r f; do backups+=("$f"); done < <(ls -t "$dir"/before-update-*.tar.gz "$dir"/removed-*.tar.gz 2>/dev/null)
+    (( ${#backups[@]} )) || { print_warning "No settings backups found in $dir"; return 0; }
+    echo
+    print_status "Settings backups:"
+    local i
+    for i in "${!backups[@]}"; do echo "  $((i + 1)). $(basename "${backups[$i]}")"; done
+    echo "  0) None"
+    local choice=""
+    read -rp "Restore settings from a backup? [0-${#backups[@]}]: " choice || choice=0
+    [[ "$choice" =~ ^[0-9]+$ ]] && (( choice >= 1 && choice <= ${#backups[@]} )) || { print_status "Keeping current settings"; return 0; }
+    local chosen="${backups[$((choice - 1))]}"
+    if tar -tzf "$chosen" 2>/dev/null | grep -qE '^(/|\.\./)'; then
+        print_error "That backup has unsafe paths; refusing to extract it"
+        return 1
+    fi
+    if tar -xzf "$chosen" -C "$home"; then
+        chown -R "$owner" "$home/.config" 2>/dev/null || true
+        print_success "Settings restored from $(basename "$chosen")"
+    else
+        print_error "Restoring $(basename "$chosen") failed; read the messages above"
+        return 1
+    fi
+}
+
 run_mode() {
     mount_from_fstab
     local rc=0
@@ -522,6 +706,7 @@ run_mode() {
         keyring)    repair_keyring || rc=$? ;;
         kernel)     repair_kernel || rc=$? ;;
         bootloader) repair_bootloader || rc=$? ;;
+        sessions)   repair_sessions || rc=$? ;;
         manual)     enter_chroot ;;
     esac
     if [[ "$MODE" != manual ]]; then
@@ -553,13 +738,13 @@ main() {
         case "$1" in
             --mode) MODE=${2:-}; shift 2 ;;
             --mode=*) MODE=${1#--mode=}; shift ;;
-            -h|--help) sed -n '3,10p' "$0"; exit 0 ;;
+            -h|--help) sed -n '3,13p' "$0"; exit 0 ;;
             *) print_error "Unknown option: $1"; exit 1 ;;
         esac
     done
     case "$MODE" in
-        ""|keyring|kernel|bootloader|manual) ;;
-        *) print_error "Unknown mode: $MODE (keyring, kernel, bootloader or manual)"; exit 1 ;;
+        ""|keyring|kernel|bootloader|sessions|manual) ;;
+        *) print_error "Unknown mode: $MODE (keyring, kernel, bootloader, sessions or manual)"; exit 1 ;;
     esac
 
     if [[ $EUID -ne 0 ]]; then
@@ -590,5 +775,5 @@ main() {
     if [[ -n "$MODE" ]]; then run_mode; else ask_chroot; fi
 }
 
-# Run main function
-main "$@"
+# Run main function (when executed, not when sourced for tests)
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then main "$@"; fi

@@ -2205,7 +2205,7 @@ Scope {
                     }
                 }
 
-                // ---- repair: four ways, each run by aequalyn-repair in a terminal ---------
+                // ---- repair: five ways, each run by aequalyn-repair in a terminal ---------
                 Item {
                     visible: root.page === "repair"
                     Layout.fillWidth: true
@@ -2237,12 +2237,15 @@ Scope {
                                   about: root.t("For a system that stops while starting: reinstalls its kernels and rebuilds the boot files. Without internet it uses the kernel on this ISO.") },
                                 { key: "bootloader", glyph: "\u{F0425}", title: root.t("Reinstall the bootloader"),
                                   about: root.t("For a computer that no longer shows Aequalyn when it starts: puts Limine back, with the firmware's boot entry and the menu's entries.") },
-                                { key: "manual", glyph: "\u{F018D}", title: root.t("Manual"),
+                                { key: "sessions", glyph: "\u{F0BBD}", title: root.t("Reinstall a compositor"),
+                                  about: root.t("For a desktop that lost its sessions: reinstalls the compositor(s) you choose (at least one daily one) and their login entries, restages their home files, and can restore your settings from a backup in ~/.local/state/aequalyn/backups/.") },
+                                { key: "manual", glyph: "\u{F018D}", title: root.t("Manual"), span2: true,
                                   about: root.t("A root shell inside the installed system (arch-chroot), to fix it yourself. Type exit when you are done.") }
                             ]
                             delegate: Rectangle {
                                 id: rcard
                                 required property var modelData
+                                Layout.columnSpan: modelData.span2 ? 2 : 1
                                 Layout.fillWidth: true
                                 Layout.preferredWidth: 1
                                 implicitHeight: 128
