@@ -102,7 +102,8 @@ pulled later with `aequalyn install compositor <hyprland|niri|labwc|gaming>` —
 that session's configs and shell into the home too, no reinstall. Removal works the same
 way in reverse (`aequalyn remove compositor <name>`), except the boot session, the last
 daily one, and — until another compositor is the boot session — the ISO-installed
-one(s) can never be removed. The
+one(s) can never be removed. Its home files are backed up to
+`~/.local/state/aequalyn/` and removed too. The
 user is added to the `input` group, so labwc's touchpad gestures can read the touchpad, and a
 udev rule lets the user at the seat create the virtual keyboard through which Aequalyn
 Gaming's controller types. The **Gamer** profile adds Steam, Lutris, Wine, GameMode, MangoHud
