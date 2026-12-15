@@ -88,8 +88,9 @@ AUR=${PACKAGES_AUR:-false}
 EXTRA=${PACKAGES_EXTRA:-}
 EDITOR=${PACKAGES_EDITOR:-nano}
 SNAPSHOT_BEFORE=${AGENT_SNAPSHOT_BEFORE:-true}
-COMPOSITOR=${AEQUALYN_COMPOSITOR:-hyprland}
-[[ $COMPOSITOR == hyprland || $COMPOSITOR == niri || $COMPOSITOR == labwc || $COMPOSITOR == both ]] || COMPOSITOR=hyprland
+# The daily compositors to install are normalized in the package-list
+# section below ($COMPOSITORS / $PRIMARY_COMPOSITOR): one or more of
+# hyprland/niri/labwc, at least one always selected.
 # The Aequalyn Gaming session is optional (chosen in the wizard): only when
 # selected do its packages (gaming-session.packages, on Hyprland underneath)
 # and its greeter entry land. Install.tomls predating the choice get it on.
@@ -234,14 +235,37 @@ read_list() { # read_list <file> -> package names
 PKGS=()
 LATER=()       # chosen, and not to be had now: aequalyn-add-packages gets them later
 PKGS+=($(read_list "$AEQUALYN_ROOT/packages/base.packages"))
-# Common desktop packages, plus the CHOSEN compositor's set. The selection
-# is mandatory (the wizard always writes one; hyprland is the fallback for
-# install.tomls predating it), and it decides both the packages installed
-# here and the first-boot autologin session below -- they must agree, or a
-# niri-only install would autologin into a missing Hyprland. `both` in a
-# hand-written install.toml still installs every set. The optional Gaming
-# session runs on Hyprland, so selecting it brings the Hyprland set too
-# when another compositor is the daily one. Everything else (all configs,
+# Normalize the daily-compositor selection: one or more of
+# hyprland/niri/labwc (the wizard's mandatory multi-selection; at least one
+# always ends up selected, hyprland when an old install.toml says nothing
+# usable). The TOML parser hands the [aequalyn] list over space-separated;
+# the legacy singular `compositor` string (and its `both`) still parse.
+# Autologin boots into the first selected one in hyprland, niri, labwc order.
+_sel=()
+for _c in ${AEQUALYN_COMPOSITORS:-${AEQUALYN_COMPOSITOR:-hyprland}}; do
+    case "$_c" in
+        both)                    _sel+=(hyprland niri labwc) ;;
+        hyprland|niri|labwc)     _sel+=("$_c") ;;
+    esac
+done
+COMPOSITORS=""
+for _c in hyprland niri labwc; do
+    case " ${_sel[*]} " in *" $_c "*) COMPOSITORS+="$_c " ;; esac
+done
+COMPOSITORS=${COMPOSITORS% }
+[[ -n $COMPOSITORS ]] || COMPOSITORS=hyprland
+PRIMARY_COMPOSITOR=${COMPOSITORS%% *}
+unset _sel _c
+
+# Common desktop packages, plus the CHOSEN compositors' sets. The selection
+# is mandatory (the wizard always writes at least one; hyprland is the
+# fallback for install.tomls predating it), and it decides both the packages
+# installed here and the first-boot autologin session below (the first
+# selected one, in hyprland/niri/labwc order) -- they must agree, or a
+# niri-only install would autologin into a missing Hyprland. The legacy
+# singular `compositor = "both"` still installs every set. The optional
+# Gaming session runs on Hyprland, so selecting it brings the Hyprland set
+# too when Hyprland was not chosen. Everything else (all configs,
 # shell trees, the /usr/share tree) is staged for every runner regardless,
 # so another compositor can be pulled later with
 # `aequalyn install compositor <hyprland|niri|labwc|gaming>`.
@@ -249,21 +273,16 @@ PKGS+=($(read_list "$AEQUALYN_ROOT/packages/base.packages"))
 if [[ -f "$AEQUALYN_ROOT/packages/desktop-common.packages" ]]; then
     PKGS+=($(read_list "$AEQUALYN_ROOT/packages/desktop-common.packages"))
     _comp_list() { read_list "$AEQUALYN_ROOT/packages/compositor-$1.packages"; }
-    case "$COMPOSITOR" in
-        niri)     PKGS+=($(_comp_list niri)) ;;
-        labwc)    PKGS+=($(_comp_list labwc)) ;;
-        both)     PKGS+=($(_comp_list hyprland)); PKGS+=($(_comp_list niri)); PKGS+=($(_comp_list labwc)) ;;
-        *)        PKGS+=($(_comp_list hyprland)) ;;
-    esac
+    for _c in $COMPOSITORS; do PKGS+=($(_comp_list $_c)); done
     # Older bundles without the labwc list still install labwc when chosen.
     # (The user is added to the `input` group below either way, for labwc's
     # gestures and the gaming pad.)
-    if [[ "$COMPOSITOR" == "labwc" || "$COMPOSITOR" == "both" ]] \
+    if [[ " $COMPOSITORS " == *" labwc "* ]] \
        && ! compgen -G "$AEQUALYN_ROOT/packages/compositor-labwc.packages" >/dev/null; then
         PKGS+=(labwc libinput)
     fi
     if [[ $GAMING_SESSION == "true" ]]; then
-        if [[ "$COMPOSITOR" != "hyprland" && "$COMPOSITOR" != "both" ]]; then
+        if [[ " $COMPOSITORS " != *" hyprland "* ]]; then
             PKGS+=($(_comp_list hyprland))
         fi
         if [[ -f "$AEQUALYN_ROOT/packages/gaming-session.packages" ]]; then
@@ -1169,6 +1188,7 @@ GID_T=$(awk -F: -v u="$USERNAME" '$1==u{print $4; exit}' /mnt/etc/passwd 2>/dev/
 [[ $GID_T =~ ^[0-9]+$ ]] || GID_T=1000
 mkdir -p "/mnt/home/$USERNAME"
 AEQUALYN_SEED_WEBAPPS="$SEED_WEBAPPS" AEQUALYN_WEBAPP_BROWSER="$BROWSER" \
+AEQUALYN_COMPOSITORS="$COMPOSITORS" AEQUALYN_GAMING_SESSION="$GAMING_SESSION" \
     bash "$AEQUALYN_ROOT/install.sh" --target "/mnt/home/$USERNAME" --owner "$UID_T:$GID_T"
 # Make the browser chosen in the installer the installed user's default, so
 # xdg-open and the Super/Mod+B keybind (aequalyn-browser reads the text/html
@@ -1274,6 +1294,11 @@ printf 'theme:aequalyn' > "/mnt/home/$USERNAME/.config/aequalyn/theme.conf"
 chown "$UID_T:$GID_T" "/mnt/home/$USERNAME/.config/aequalyn/theme.conf" 2>/dev/null || true
 if [[ -f "$AEQUALYN_ROOT/themes/aequalyn/theme.json" ]]; then
     for _qs in quickshell quickshell-niri quickshell-labwc; do
+        # Only variants whose shell tree was installed (the canonical
+        # quickshell/ always: it holds the shared wallpaper/theme state the
+        # other variants' links point at). A pruned install must not grow
+        # empty quickshell-<runner>/ dirs from this loop.
+        if [[ "$_qs" != "quickshell" && ! -f "/mnt/home/$USERNAME/.config/$_qs/shell.qml" ]]; then continue; fi
         mkdir -p "/mnt/home/$USERNAME/.config/$_qs/theme-switcher"
         if [[ "$_qs" != "quickshell" ]]; then
             ln -sfn "../quickshell/wallpaper.conf" "/mnt/home/$USERNAME/.config/$_qs/wallpaper.conf"
@@ -1364,7 +1389,7 @@ fi
 # repaired to the relative one that works after the reboot.
 NIRI_SRC=/mnt/usr/share/aequalyn/shell/variants/niri/config/niri
 NIRI_DST="/mnt/home/$USERNAME/.config/niri"
-if [[ -d "$NIRI_SRC" ]]; then
+if [[ " $COMPOSITORS " == *" niri "* && -d "$NIRI_SRC" ]]; then
     mkdir -p "$NIRI_DST/aequalyn"
     cp -a "$NIRI_SRC/." "$NIRI_DST/"
     if [[ ! -f "$NIRI_DST/config.kdl" ]]; then
@@ -1386,7 +1411,7 @@ KDL
             || abort "the niri config was not copied: ~/.config/niri/$required is missing"
     done
     ok "niri config staged into the installed user's ~/.config/niri"
-else
+elif [[ " $COMPOSITORS " == *" niri "* ]]; then
     warn "niri config missing from the installed tree; the niri session may start unconfigured"
 fi
 
@@ -1395,7 +1420,7 @@ fi
 # nothing depends on which install.sh the ISO bundled. Never clobber edits.
 LABWC_SRC=/mnt/usr/share/aequalyn/variants/labwc/config/labwc
 LABWC_DST="/mnt/home/$USERNAME/.config/labwc"
-if [[ -d "$LABWC_SRC" ]]; then
+if [[ " $COMPOSITORS " == *" labwc "* && -d "$LABWC_SRC" ]]; then
     mkdir -p "$LABWC_DST"
     for f in autostart environment menu.xml; do
         [[ -f "$LABWC_SRC/$f" ]] || continue
@@ -1411,7 +1436,7 @@ if [[ -d "$LABWC_SRC" ]]; then
             || abort "the labwc config was not copied: ~/.config/labwc/$required is missing"
     done
     ok "labwc config staged into the installed user's ~/.config/labwc"
-else
+elif [[ " $COMPOSITORS " == *" labwc "* ]]; then
     warn "labwc config missing from the installed tree; the labwc session may start unconfigured"
 fi
 
@@ -1703,19 +1728,19 @@ PY
 # without the greeter, and Relogin stays off so a desktop that cannot start
 # lands on the greeter instead of looping. Hyprland's own session file is the
 # fallback when the Aequalyn one is missing.
-# Greeter entries for the chosen daily compositor only (plus every runner
-# for the legacy `both`), and for the Gaming session only when it was
-# chosen. Unchosen runners get their entry when pulled later with
-# `aequalyn install compositor <name>`. The autologin session below is
-# picked from the same $COMPOSITOR, so first boot lands in the desktop
-# that was actually installed.
+# Greeter entries for the chosen daily compositor(s) only, and for the
+# Gaming session only when it was chosen. Unchosen runners get their entry
+# when pulled later with `aequalyn install compositor <name>`. The
+# autologin session below is picked from $PRIMARY_COMPOSITOR, so first boot
+# lands in a desktop that was actually installed.
 _entries=()
-case "$COMPOSITOR" in
-    niri)     _entries+=(aequalyn-niri) ;;
-    labwc)    _entries+=(aequalyn-labwc) ;;
-    both)     _entries+=(aequalyn aequalyn-niri aequalyn-labwc) ;;
-    *)        _entries+=(aequalyn) ;;
-esac
+for _c in $COMPOSITORS; do
+    case "$_c" in
+        hyprland) _entries+=(aequalyn) ;;
+        niri)     _entries+=(aequalyn-niri) ;;
+        labwc)    _entries+=(aequalyn-labwc) ;;
+    esac
+done
 [[ $GAMING_SESSION == "true" ]] && _entries+=(aequalyn-gaming)
 for entry in "${_entries[@]}"; do
     if [[ "$entry" == "aequalyn-labwc" ]]; then
@@ -1767,10 +1792,9 @@ When = PostTransaction
 Exec = /usr/bin/sed -i "s|^Exec=.*start-hyprland.*|Exec=/usr/bin/Hyprland|" /usr/share/wayland-sessions/hyprland.desktop
 EOF
 SDDM_SESSION=hyprland
-case $COMPOSITOR in
+case $PRIMARY_COMPOSITOR in
     niri)     SDDM_SESSION=aequalyn-niri ;;
     labwc)    SDDM_SESSION=aequalyn-labwc ;;
-    both)     SDDM_SESSION=aequalyn ;;
     *)        [[ -f /mnt/usr/share/wayland-sessions/aequalyn.desktop ]] && SDDM_SESSION=aequalyn ;;
 esac
 mkdir -p /mnt/etc/sddm.conf.d

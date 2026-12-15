@@ -64,14 +64,16 @@ cloud_proposal   = false
 snapshot_before  = true        # btrfs snapshot before any agent-driven change
 
 [aequalyn]
-# The daily Wayland runner: exactly one is installed, and it is also the
-# session autologin boots into on the first boot. The other runners' configs
-# and shell trees are staged anyway, so another one can be pulled later with
+# The daily Wayland runner(s): one or more of hyprland/niri/labwc (at least
+# one must be selected). Autologin boots into the first selected one in
+# hyprland, niri, labwc order. The other runners' configs and shell trees
+# are staged anyway, so another one can be pulled later with
 # `aequalyn install compositor <hyprland|niri|labwc|gaming>`. The installed
 # user is added to the `input` group so the labwc gesture helper can read
 # /dev/input.
-# "hyprland" | "niri" | "labwc"  (both installs every set, autologin hyprland)
-compositor   = "hyprland"
+# (The legacy singular `compositor = "niri"` — or "both" for all three —
+# is still accepted.)
+compositors  = ["hyprland"]
 # The Aequalyn Gaming session (gamescope console, runs on Hyprland): when
 # true its packages and greeter entry are installed too, on top of the daily
 # compositor above. Omitting the key keeps it on.

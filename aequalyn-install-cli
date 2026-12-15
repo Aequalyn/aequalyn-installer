@@ -296,7 +296,11 @@ if [[ -z "$CONFIG" ]]; then
         "casual" "dev" "creative" "gaming" "student" "work" "ai")
     profiles_v="minimal${profiles_v:+ $profiles_v}"
     browser_v=$(ui_choose "Browser" "chromium" "firefox" "zen")
-    compositor_v=$(ui_choose "Desktop (always one; boots into it)" "hyprland" "niri" "labwc")
+    compositor_v=$(ui_multi "Desktop (one or more; boots into the first in hyprland, niri, labwc order)" "hyprland" "niri" "labwc" | tr '\n' ' ')
+    while [[ -z "${compositor_v// }" ]]; do
+        ui_info "Choose at least one desktop."
+        compositor_v=$(ui_multi "Desktop (one or more; boots into the first in hyprland, niri, labwc order)" "hyprland" "niri" "labwc" | tr '\n' ' ')
+    done
     gaming_v=$(ui_choose "Aequalyn Gaming session (runs on Hyprland)" "yes" "no")
     flatpak_v=$(ui_choose "Enable Flatpak?" "no" "yes")
     [[ "$flatpak_v" == "yes" ]] && flatpak_v=true || flatpak_v=false
@@ -324,7 +328,7 @@ d.setdefault("packages", {}).update(profiles=profiles.split(), browser=browser,
                                     flatpak=(flatpak=="true"), source=src,
                                     editor=editor)
 d.setdefault("aequalyn", {}).update(
-    compositor=compositor, gaming_session=(gaming=="yes"),
+    compositors=compositor.split(), gaming_session=(gaming=="yes"),
     theme_mode=theme, theme_apps=(apps=="true"),
     bar_left=["appsmenu", "workspaces", "layouts", "network", "atelier"],
     bar_center=["clock", "calendar", "media", "title", "battery", "volume"],
@@ -362,7 +366,7 @@ load_config "$CONFIG"
 : "${CFG_PACKAGES_BROWSER:=chromium}" "${CFG_PACKAGES_FLATPAK:=false}"
 : "${CFG_PACKAGES_AUR:=false}" "${CFG_PACKAGES_EXTRA:=}"
 : "${CFG_AGENT_LEVEL:=1}" "${CFG_AGENT_SNAPSHOT_BEFORE:=true}"
-: "${CFG_AEQUALYN_COMPOSITOR:=hyprland}" "${CFG_AEQUALYN_GAMING_SESSION:=true}"
+: "${CFG_AEQUALYN_COMPOSITORS:=${CFG_AEQUALYN_COMPOSITOR:-hyprland}}" "${CFG_AEQUALYN_GAMING_SESSION:=true}"
 : "${CFG_AEQUALYN_THEME_MODE:=wallpaper}" "${CFG_AEQUALYN_THEME_APPS:=true}"
 : "${CFG_AEQUALYN_BAR_HEIGHT:=32}" "${CFG_AEQUALYN_BAR_OPACITY:=100}"
 
@@ -385,7 +389,7 @@ if [[ $DRY_RUN -eq 1 ]]; then
     printf '  packages  : source %s, profiles %s, browser %s\n' \
         "$CFG_PACKAGES_SOURCE" "$CFG_PACKAGES_PROFILES" "$CFG_PACKAGES_BROWSER"
     printf '  desktop   : %s, gaming session %s\n' \
-        "$CFG_AEQUALYN_COMPOSITOR" "$CFG_AEQUALYN_GAMING_SESSION"
+        "$CFG_AEQUALYN_COMPOSITORS" "$CFG_AEQUALYN_GAMING_SESSION"
     printf '  system    : %s@%s, %s, %s\n' \
         "$CFG_SYSTEM_USERNAME" "$CFG_SYSTEM_HOSTNAME" "$CFG_SYSTEM_LOCALE" "$CFG_SYSTEM_TIMEZONE"
     printf '  aequalyn      : %s theme, bar %spx @ %s%%\n' \

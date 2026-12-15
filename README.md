@@ -92,14 +92,14 @@ pointing at the log instead.
 
 ## What gets installed for the sessions
 
-The wizard's **Desktop** choice (`compositor` in `install.toml`: `hyprland`, `niri` or
-`labwc` — one is always selected) is the one runner installed: its packages, its login
-entry (**Aequalyn**, **Aequalyn (niri)** or **Aequalyn (labwc)**), and the session
-autologin boots into on the first boot. **Aequalyn Gaming** is a separate optional
+The wizard's **Desktop** choice (`compositors` in `install.toml`: any of `hyprland`,
+`niri`, `labwc` — at least one always selected) is installed: their packages, their login
+entries (**Aequalyn**, **Aequalyn (niri)**, **Aequalyn (labwc)**), and autologin boots into
+the first chosen one (Hyprland, then niri, then labwc) on the first boot. **Aequalyn Gaming** is a separate optional
 choice: when selected it brings the Hyprland set it runs on (in the background, when
-another runner is the daily one), its packages and its login entry. Every runner's
-configs and shell trees are staged regardless, so another one can be pulled later with
-`aequalyn install compositor <hyprland|niri|labwc|gaming>` — no reinstall. The
+another runner is the daily one), its packages and its login entry. Another runner can be
+pulled later with `aequalyn install compositor <hyprland|niri|labwc|gaming>` — it stages
+that session's configs and shell into the home too, no reinstall. The
 user is added to the `input` group, so labwc's touchpad gestures can read the touchpad, and a
 udev rule lets the user at the seat create the virtual keyboard through which Aequalyn
 Gaming's controller types. The **Gamer** profile adds Steam, Lutris, Wine, GameMode, MangoHud

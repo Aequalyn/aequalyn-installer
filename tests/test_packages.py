@@ -25,7 +25,7 @@ def names(f):
 OFFLINE = [p for f in ("base", "desktop", "offline-extra", "profiles/minimal") for p in names(LISTS / f"{f}.packages")]
 
 
-def run(profiles, source="auto", net=True, browser="chromium", gpu="mesa vulkan-radeon", repo=True, unknown=(), extra="", drop=(), compositor="hyprland", gaming=True):
+def run(profiles, source="auto", net=True, browser="chromium", gpu="mesa vulkan-radeon", repo=True, unknown=(), extra="", drop=(), compositors="hyprland", gaming=True):
     with tempfile.TemporaryDirectory() as t:
         t = pathlib.Path(t)
         (t / "repo").mkdir(); (t / "bin").mkdir(); (t / "aq/installer").mkdir(parents=True)
@@ -45,7 +45,7 @@ def run(profiles, source="auto", net=True, browser="chromium", gpu="mesa vulkan-
         script = f'''set -Eeuo pipefail
 info() {{ :; }}; ok() {{ :; }}; warn() {{ echo "WARN $*" >&2; }}; abort() {{ echo "ABORT $*"; exit 9; }}
 AEQUALYN_ROOT={t}/aq; SOURCE={source}; PROFILES="{profiles}"; BROWSER={browser}; FLATPAK=false; EXTRA="{extra}"; EDITOR=nano
-COMPOSITOR={compositor}; GAMING_SESSION={"true" if gaming else "false"}
+AEQUALYN_COMPOSITORS="{compositors}"; GAMING_SESSION={"true" if gaming else "false"}
 {part}
 echo "OFFLINE=$OFFLINE"; echo "PKGS=${{PKGS[*]}}"; echo "LATER=${{LATER[*]:-}}"; echo "DESKTOP=${{BROWSER_DESKTOP:-}}"
 '''
@@ -81,20 +81,26 @@ ok("chromium" in pk and "DESKTOP=chromium.desktop" in o, "Zen chosen: Chromium i
 rc, off, pk, later, o = run("minimal", browser="firefox", source="offline", net=False, drop=("firefox",))
 ok("chromium" in pk and "DESKTOP=chromium.desktop" in o, "offline without Firefox: Chromium is installed and made the default")
 # the mandatory daily-compositor selection (+ optional gaming session)
-rc, off, pk, later, o = run("minimal", compositor="hyprland")
+rc, off, pk, later, o = run("minimal", compositors="hyprland")
 ok(rc == 0 and {"hyprland", "gamescope", "python-evdev"} <= pk and not {"niri", "labwc"} & pk, "Hyprland+Gaming: hyprland and the gaming session, no other runner")
-rc, off, pk, later, o = run("minimal", compositor="hyprland", gaming=False)
+rc, off, pk, later, o = run("minimal", compositors="hyprland", gaming=False)
 ok(rc == 0 and "hyprland" in pk and not {"gamescope", "python-evdev", "niri", "labwc"} & pk, "Hyprland only: no gaming session packages, no other runner")
-rc, off, pk, later, o = run("minimal", compositor="niri")
+rc, off, pk, later, o = run("minimal", compositors="niri")
 ok(rc == 0 and {"niri", "hyprland", "gamescope"} <= pk and "labwc" not in pk, "Niri+Gaming: niri daily, hyprland brought in for gaming, no labwc")
-rc, off, pk, later, o = run("minimal", compositor="niri", gaming=False)
+rc, off, pk, later, o = run("minimal", compositors="niri", gaming=False)
 ok(rc == 0 and "niri" in pk and not {"hyprland", "gamescope", "labwc"} & pk, "Niri only: no hyprland, no gaming, no labwc")
-rc, off, pk, later, o = run("minimal", compositor="labwc", gaming=False)
+rc, off, pk, later, o = run("minimal", compositors="labwc", gaming=False)
 ok(rc == 0 and {"labwc", "libinput", "wtype"} <= pk and not {"hyprland", "gamescope", "niri"} & pk, "Labwc only: labwc set (incl. its wtype), no hyprland/gaming/niri")
-rc, off, pk, later, o = run("minimal", compositor="labwc")
+rc, off, pk, later, o = run("minimal", compositors="labwc")
 ok(rc == 0 and {"labwc", "hyprland", "gamescope"} <= pk and "niri" not in pk, "Labwc+Gaming: labwc daily, hyprland for gaming, no niri")
-rc, off, pk, later, o = run("minimal", compositor="both", gaming=False)
+rc, off, pk, later, o = run("minimal", compositors="both", gaming=False)
 ok(rc == 0 and {"hyprland", "niri", "labwc"} <= pk and "gamescope" not in pk, "both (legacy): every runner, gaming only when chosen")
+rc, off, pk, later, o = run("minimal", compositors="niri labwc", gaming=False)
+ok(rc == 0 and {"niri", "labwc"} <= pk and not {"hyprland", "gamescope"} & pk, "Niri+Labwc selected together: both sets, no hyprland, no gaming")
+rc, off, pk, later, o = run("minimal", compositors="hyprland niri labwc")
+ok(rc == 0 and {"hyprland", "niri", "labwc", "gamescope"} <= pk, "all three selected: every set plus gaming")
+rc, off, pk, later, o = run("minimal", compositors="niri labwc")
+ok(rc == 0 and {"niri", "labwc", "hyprland", "gamescope"} <= pk, "Niri+Labwc+Gaming: hyprland brought in only for gaming")
 for gpu, lib in (("mesa vulkan-radeon", "lib32-vulkan-radeon"), ("mesa vulkan-intel", "lib32-vulkan-intel"), ("nvidia-open-dkms nvidia-utils", "lib32-nvidia-utils")):
     rc, off, pk, later, o = run("minimal gaming", gpu=gpu)
     ok(lib in pk and "lib32-mesa" in pk, f"games get this card's 32-bit driver: {lib}")

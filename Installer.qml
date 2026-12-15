@@ -127,10 +127,11 @@ Scope {
     ]
 
     property string browser: "chromium"
-    // The daily desktop is a mandatory selection (one of hyprland/niri/labwc,
-    // preselected hyprland): it decides what gets installed and which session
-    // autologin boots into. The Gaming session is optional on top of it.
-    property string compositor: "hyprland"
+    // The daily desktops: a mandatory multi-selection (hyprland/niri/labwc,
+    // at least one always selected, preselected hyprland). It decides what
+    // gets installed; autologin boots into the first selected one (in
+    // hyprland, niri, labwc order). The Gaming session is optional on top.
+    property var compositors: ["hyprland"]
     property bool gamingSession: true
     property bool flatpak: false
     property bool seedWebapps: true
@@ -182,7 +183,8 @@ Scope {
     // Packages: a desktop must always be selected -- without one there is no
     // session to boot into (apply.sh would fall back to hyprland, but the
     // wizard never proceeds without an explicit choice on screen).
-    readonly property bool step4Valid: ["hyprland", "niri", "labwc"].indexOf(root.compositor) >= 0
+    readonly property bool step4Valid: root.compositors.length > 0
+        && root.compositors.every(c => ["hyprland", "niri", "labwc"].indexOf(c) >= 0)
     readonly property int maxAllowedStep: root.locked ? 6 : (root.imported ? (root.step4Valid ? 5 : 3) :
         (!root.step0Valid ? 0 :
         (!root.step1Valid ? 1 :
@@ -270,9 +272,13 @@ Scope {
         if (pkgs && pkgs.seedWebapps !== undefined) root.seedWebapps = (pkgs.seedWebapps === true);
         if (pkgs && pkgs.editor) root.editor = pkgs.editor;
         const ae = d.aequalyn || {};
-        // Kept verbatim even when it is not one of the three chips (e.g. the
-        // legacy "both"): step4Valid then blocks until a desktop is chosen.
-        if (ae.compositor) root.compositor = ae.compositor;
+        // The list form, or the legacy singular string ("both" = all three).
+        // An imported empty/invalid selection stays invalid: step4Valid then
+        // blocks until a desktop is chosen on the Packages step.
+        if (Array.isArray(ae.compositors))
+            root.compositors = ae.compositors.filter(c => ["hyprland", "niri", "labwc"].indexOf(c) >= 0);
+        else if (typeof ae.compositor === "string" && ae.compositor)
+            root.compositors = ae.compositor === "both" ? ["hyprland", "niri", "labwc"] : [ae.compositor];
         if (ae.gaming_session !== undefined) root.gamingSession = ae.gaming_session === true;
         if (ae.theme_mode) root.themeMode = ae.theme_mode;
         root.themeApps = ae.theme_apps !== false;
@@ -336,7 +342,7 @@ Scope {
             "bar_left = " + arrStr(root.barLeft) + "\n" +
             "bar_center = " + arrStr(root.barCenter) + "\n" +
             "bar_right = " + arrStr(root.barRight) + "\n" +
-            'compositor = "' + root.compositor + '"\n' +
+            'compositors = ["' + root.compositors.join('", "') + '"]\n' +
             'gaming_session = ' + (root.gamingSession ? "true" : "false") + "\n" +
             'profile = "default"\n';
     }
@@ -984,6 +990,7 @@ Scope {
         id: ch
         property var options: []          // [{ key, label }]
         property string current: ""
+        property var currentList: null    // multi-select: when set, `on` tracks membership in it
         signal chosen(string key)
         Layout.fillWidth: true
         spacing: 6
@@ -992,7 +999,7 @@ Scope {
             delegate: Rectangle {
                 id: chip
                 required property var modelData
-                readonly property bool on: ch.current === modelData.key
+                readonly property bool on: ch.currentList ? ch.currentList.indexOf(modelData.key) >= 0 : ch.current === modelData.key
                 width: chipText.implicitWidth + 24
                 height: 32
                 radius: 8
@@ -1691,14 +1698,21 @@ Scope {
                             spacing: 12
                             Group {
                                 title: root.t("Desktop")
-                                hint: root.t("One must be chosen: the computer boots into it. The others can be installed later with aequalyn install compositor <name>.")
+                                hint: root.t("Choose at least one: the computer boots into the first chosen one (Hyprland, then niri, then labwc). The others can be installed later with aequalyn install compositor <name>.")
                                 boxed: false
                                 Chips {
                                     options: [{ key: "hyprland", label: "Hyprland" }, { key: "niri", label: "Niri" }, { key: "labwc", label: "Labwc" }]
-                                    current: root.compositor
-                                    onChosen: key => root.compositor = key
+                                    currentList: root.compositors
+                                    onChosen: key => {
+                                        var sel = root.compositors.slice();
+                                        var at = sel.indexOf(key);
+                                        if (at >= 0) { if (sel.length > 1) sel.splice(at, 1); }  // one always stays selected
+                                        else sel.push(key);
+                                        root.compositors = sel;
+                                    }
                                 }
                                 ToggleRow {
+                                    first: true
                                     title: root.t("Aequalyn Gaming")
                                     sub: root.t("The gamescope console session (runs on Hyprland)")
                                     checked: root.gamingSession
@@ -1846,7 +1860,7 @@ Scope {
                                 InfoRow { label: "Disk"; value: root.selectedDisk + "  ·  " + root.modeLabel(root.mode) }
                                 InfoRow { label: "Encryption"; value: root.encrypt ? root.t("On (LUKS2)") : root.t("Off") }
                                 InfoRow { label: "Profiles"; value: root.selectedProfiles().map(root.profName).join(", ") }
-                                InfoRow { label: "Desktop"; value: root.cap(root.compositor) + (root.gamingSession ? "  ·  + " + root.t("Gaming session") : "") }
+                                InfoRow { label: "Desktop"; value: root.compositors.map(c => root.cap(c)).join(", ") + (root.gamingSession ? "  ·  + " + root.t("Gaming session") : "") }
                                 InfoRow { label: "Apps"; value: root.cap(root.browser) + "  ·  " + root.cap(root.editor) + (root.flatpak ? "  ·  Flatpak" : "") }
                                 InfoRow { label: "Colours"; value: root.themeMode === "theme" ? root.t("From a theme") : root.themeMode === "light" ? root.t("From the wallpaper, light") : root.t("From the wallpaper") }
                             }
