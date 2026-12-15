@@ -1057,6 +1057,16 @@ if command -v limine-snapper-sync >/dev/null 2>&1; then
 fi
 
 systemctl enable NetworkManager.service
+# No NetworkManager-wait-online: it stalls network-online.target -- and the
+# boot transaction behind it -- until NetworkManager reports full connectivity
+# (its full timeout on a desktop booting with no network yet). The units below
+# that do package work at first boot do not rely on that guarantee any more:
+# they wait for connectivity themselves (ExecStartPre ping loop, Restart=
+# on-failure) and keep their pending markers until they really are done, so
+# disabling this cannot lose an install. Masked so the vendor
+# network-online.target.wants symlink cannot return with a package update.
+systemctl disable NetworkManager-wait-online.service 2>/dev/null || true
+systemctl mask NetworkManager-wait-online.service 2>/dev/null || true
 systemctl enable bluetooth.service
 systemctl enable systemd-timesyncd.service
 systemctl enable fstrim.timer
@@ -1470,7 +1480,7 @@ if [[ -f "$AEQUALYN_ROOT/bin/aequalyn-ai-tool" ]]; then
     chmod 755 "/mnt/usr/local/bin/aequalyn-ai-tool"
 fi
 # The root halves of the desktop's own commands, and what finishes the install later.
-for s in aequalyn-browser-theme aequalyn-store aequalyn-gate-rules aequalyn-add-packages; do
+for s in aequalyn-browser-theme aequalyn-store aequalyn-gate-rules aequalyn-add-packages aequalyn-discord-patch; do
     [[ -f "$AEQUALYN_ROOT/bin/$s" ]] && install -m 0755 "$AEQUALYN_ROOT/bin/$s" "/mnt/usr/local/bin/$s"
 done
 # The root half of Settings > Wi-Fi > Reveal password is pinned in Plugins.js
@@ -1771,6 +1781,11 @@ rm -f "$C"
 systemctl disable aequalyn-first-boot.service >/dev/null 2>&1 || true
 EOF
 chmod 755 /mnt/usr/local/bin/aequalyn-first-boot
+# NetworkManager-wait-online is disabled (above), so network-online.target no
+# longer means "online": ExecStartPre waits for real connectivity (up to ~5 min)
+# and Restart retries the whole unit, so aequalyn-first-boot can never reach its
+# final rm of install.toml -- retiring itself -- with the AUR set skipped for
+# want of a network that simply was not up yet.
 cat > /mnt/etc/systemd/system/aequalyn-first-boot.service <<'EOF'
 [Unit]
 Description=Aequalyn first-boot setup
@@ -1779,7 +1794,10 @@ Wants=network-online.target
 ConditionPathExists=/etc/aequalyn/install.toml
 [Service]
 Type=oneshot
+ExecStartPre=/usr/bin/bash -c 'for _ in $(seq 1 60); do ping -c1 -W2 archlinux.org >/dev/null 2>&1 && exit 0; sleep 5; done; ping -c1 -W2 archlinux.org >/dev/null 2>&1'
 ExecStart=/usr/local/bin/aequalyn-first-boot
+Restart=on-failure
+RestartSec=180
 [Install]
 WantedBy=multi-user.target
 EOF
@@ -1789,6 +1807,9 @@ arch-chroot /mnt systemctl enable aequalyn-first-boot.service >/dev/null 2>&1 ||
 # system gets them the first time it has internet, quietly, then this unit retires.
 mkdir -p /mnt/etc/aequalyn
 touch /mnt/etc/aequalyn/builtin-themes.pending
+# Same wait as aequalyn-first-boot (no wait-online any more). The pending
+# marker is removed by the fetch command itself, only on success (&& rm),
+# so a failed (offline) fetch can never retire the unit and lose the themes.
 cat > /mnt/etc/systemd/system/aequalyn-builtin-themes.service <<'EOF'
 [Unit]
 Description=Aequalyn built-in themes
@@ -1799,8 +1820,8 @@ ConditionPathExists=/etc/aequalyn/builtin-themes.pending
 Type=oneshot
 Nice=15
 IOSchedulingClass=idle
-ExecStart=/usr/bin/bash /usr/share/aequalyn/bin/aequalyn-builtin-themes --fetch
-ExecStartPost=/usr/bin/rm -f /etc/aequalyn/builtin-themes.pending
+ExecStartPre=/usr/bin/bash -c 'for _ in $(seq 1 60); do ping -c1 -W2 archlinux.org >/dev/null 2>&1 && exit 0; sleep 5; done; ping -c1 -W2 archlinux.org >/dev/null 2>&1'
+ExecStart=/usr/bin/bash -c '/usr/bin/bash /usr/share/aequalyn/bin/aequalyn-builtin-themes --fetch && rm -f /etc/aequalyn/builtin-themes.pending'
 Restart=on-failure
 RestartSec=120
 [Install]
@@ -1870,7 +1891,10 @@ Wants=network-online.target
 ConditionPathExists=/etc/aequalyn/offline-install
 [Service]
 Type=oneshot
+ExecStartPre=/usr/bin/bash -c 'for _ in $(seq 1 60); do ping -c1 -W2 archlinux.org >/dev/null 2>&1 && exit 0; sleep 5; done; ping -c1 -W2 archlinux.org >/dev/null 2>&1'
 ExecStart=/usr/local/bin/aequalyn-pacman-online
+Restart=on-failure
+RestartSec=180
 [Install]
 WantedBy=multi-user.target
 EOF
