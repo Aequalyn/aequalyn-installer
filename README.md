@@ -110,6 +110,11 @@ Gaming's controller types. The **Gamer** profile adds Steam, Lutris, Wine, GameM
 and Discord. What each session is like is in aequalyn's
 [docs/sessions.md](https://github.com/Aequalyn/aequalyn/blob/main/docs/sessions.md).
 
+The install also sets the computer up to start fast (aequalyn's
+[docs/boot.md](https://github.com/Aequalyn/aequalyn/blob/main/docs/boot.md)): the boot image holds
+only the graphics driver the screens need, and the boot menu waits a second when there is no other
+system to choose. The login screens are Aequalyn's own ten.
+
 ## The end of the wizard
 
 Once Install is pressed the wizard is committed -- the Close installer button
