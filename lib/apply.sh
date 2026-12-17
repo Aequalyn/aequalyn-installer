@@ -919,6 +919,11 @@ else
   sed -i 's/^HOOKS=.*/HOOKS=(base udev autodetect microcode modconf kms keyboard keymap block plymouth filesystems fsck)/' /etc/mkinitcpio.conf
 fi
 printf 'COMPRESSION="zstd"\n' >> /etc/mkinitcpio.conf
+# Only the driver of the GPU the screens hang on goes into the image: NVIDIA's and nouveau's
+# firmware, 200 MB of it, made every start of a laptop with two GPUs seconds longer.
+if [[ -f /aequalyn-boot ]] && command -v python3 >/dev/null 2>&1; then
+  python3 /aequalyn-boot tune --config-only || warn "the boot image keeps every graphics driver"
+fi
 # Select the Aequalyn Plymouth theme and size its bar to this machine before
 # the initramfs is built: the plymouth hook embeds both the default theme
 # (from /etc/plymouth/plymouthd.conf) and the theme's BOOT_SECONDS.
@@ -1104,6 +1109,11 @@ WEOF
   fi
 fi
 
+# the menu is written: a short wait when there is no other system to choose
+if [[ -f /aequalyn-boot ]] && command -v python3 >/dev/null 2>&1; then
+  python3 /aequalyn-boot tune --config-only >/dev/null || true
+fi
+
 # limine-update writes the OS and kernel entries but not the snapshot submenu:
 # that block is owned by limine-snapper-sync. Run it once so the installed
 # system offers its snapshots on the very first boot, and so later
@@ -1163,8 +1173,9 @@ PWHASH=$(printf '%s' "$PASSWORD" | openssl passwd -6 -stdin)
       printf '%s=%q\n' "${kv%%=*}" "${kv#*=}"
   done > /mnt/pwhash.env )
 chmod +x /mnt/setup.sh
+cp "$AEQUALYN_ROOT/bin/aequalyn-boot" /mnt/aequalyn-boot 2>/dev/null || true
 arch-chroot /mnt /setup.sh
-rm -f /mnt/setup.sh
+rm -f /mnt/setup.sh /mnt/aequalyn-boot
 ok "system configured"
 
 # VM guest services (their units come with the guest packages installed above).
