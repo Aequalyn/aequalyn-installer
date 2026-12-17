@@ -114,5 +114,7 @@ ok("GAMING_SESSION=${AEQUALYN_GAMING_SESSION:-true}" in SRC, "the gaming-session
 ok("niri)     SDDM_SESSION=aequalyn-niri" in SRC and "labwc)    SDDM_SESSION=aequalyn-labwc" in SRC,
    "first-boot autologin follows the chosen compositor, so a niri/labwc-only install boots its own session")
 ok('_entries+=(aequalyn-gaming)' in SRC, "the gaming greeter entry is installed only when the gaming session was chosen")
+UI = (ROOT / "Installer.qml").read_text()
+ok("lockscreens" not in (SRC + UI).lower() and "qylock" not in SRC + UI and "assets/sddm/." in SRC, "only Aequalyn's own login screens are installed")
 print(f"packages: {n} checks, {fails} failures")
 sys.exit(1 if fails else 0)

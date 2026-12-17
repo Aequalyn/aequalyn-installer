@@ -1627,20 +1627,11 @@ if [[ -f "$AES_WIFI_SECRETS" ]]; then
 fi
 # No password for what a theme change does as root (the rules name three checked commands).
 arch-chroot /mnt /usr/local/bin/aequalyn-gate-rules || warn "theme changes will ask for the password"
-# SDDM lock-screen themes + helper (live ISO ships a few in /usr/share/sddm/themes).
+# The login screen helper.
 if [[ -f "$AEQUALYN_ROOT/bin/aequalyn-sddm" ]]; then
     cp "$AEQUALYN_ROOT/bin/aequalyn-sddm" "/mnt/usr/local/bin/aequalyn-sddm"
 fi
-if [[ -d /usr/share/sddm/themes ]]; then
-    info "copying the login screens' themes ..."
-    mkdir -p /mnt/usr/share/sddm/themes
-    cp -r /usr/share/sddm/themes/. /mnt/usr/share/sddm/themes/ 2>/dev/null || true
-    ok "login screens' themes copied"
-fi
-# The default SDDM theme ships with Aequalyn (assets/sddm/aequalyn); copy it
-# from the bundled tree as well, so a fresh install always has the theme that
-# /etc/sddm.conf.d/aequalyn-theme.conf points at even when the live image's
-# /usr/share/sddm/themes is missing or incomplete.
+# The login screens: Aequalyn's own (assets/sddm), and only those.
 if [[ -d "$AEQUALYN_ROOT/assets/sddm" ]]; then
     mkdir -p /mnt/usr/share/sddm/themes
     cp -r "$AEQUALYN_ROOT/assets/sddm/." /mnt/usr/share/sddm/themes/ 2>/dev/null || true
@@ -1652,11 +1643,6 @@ if [[ -d "$AEQUALYN_ROOT/assets/sddm/aequalyn" ]]; then
     cp -r "$AEQUALYN_ROOT/assets/sddm/aequalyn/." /mnt/usr/share/sddm/themes/aequalyn/ 2>/dev/null || true
     chmod -R 755 /mnt/usr/share/sddm/themes/aequalyn 2>/dev/null || true
 fi
-# SDDM theme fonts (qylock themes ship their own).
-if [[ -d /usr/share/fonts/qylock ]]; then
-    mkdir -p /mnt/usr/share/fonts/qylock
-    cp -r /usr/share/fonts/qylock/. /mnt/usr/share/fonts/qylock/ 2>/dev/null || true
-fi
 # The default theme's own font.
 if [[ -f "$AEQUALYN_ROOT/assets/sddm/aequalyn/Aequalyn-Regular.ttf" ]]; then
     mkdir -p /mnt/usr/share/fonts/aequalyn
@@ -1667,7 +1653,7 @@ fi
 # system the cache would land in the live /var/cache. Only these folders: pacstrap's fontconfig
 # hook has done the rest.
 _fontdirs=()
-for _d in /usr/share/fonts/aequalyn /usr/share/fonts/qylock; do if [[ -d /mnt$_d ]]; then _fontdirs+=("$_d"); fi; done
+for _d in /usr/share/fonts/aequalyn; do if [[ -d /mnt$_d ]]; then _fontdirs+=("$_d"); fi; done
 if (( ${#_fontdirs[@]} )); then arch-chroot /mnt fc-cache "${_fontdirs[@]}" >/dev/null 2>&1 || true; fi
 # Plymouth boot splash theme is staged before the chroot, so the initramfs
 # carries it and the calibrated bar; re-copying it here would reset the
@@ -1677,14 +1663,6 @@ mkdir -p /mnt/etc/sddm.conf.d
 chmod 755 /mnt/etc/sddm.conf.d 2>/dev/null || true
 printf '[Theme]\nCurrent=aequalyn\n' > /mnt/etc/sddm.conf.d/aequalyn-theme.conf
 chmod 644 /mnt/etc/sddm.conf.d/aequalyn-theme.conf 2>/dev/null || true
-# Marker for the optional SDDM lock-screen theme pack: the Settings app only
-# shows the Lock Screens page when this file exists.
-if [[ "${AEQUALYN_INSTALL_LOCKSCREENS:-0}" == "1" ]]; then
-    mkdir -p /mnt/usr/share/aequalyn
-    chmod 755 /mnt/usr/share/aequalyn 2>/dev/null || true
-    printf '1\n' > /mnt/usr/share/aequalyn/lockscreens.enabled
-    chmod 644 /mnt/usr/share/aequalyn/lockscreens.enabled 2>/dev/null || true
-fi
 # The floating titlebar plugin only loads into the Hyprland it was made for: the one the ISO
 # was made with is in vendor/hyprbars/built (copied with the rest above), and the first login
 # takes it, or makes its own where the install got a newer Hyprland (aequalyn-hyprbars).
@@ -2108,12 +2086,9 @@ for d in var home boot usr opt srv mnt tmp; do
 done
 chmod 755 /mnt/etc/sddm.conf.d 2>/dev/null || true
 chmod 755 /mnt/usr/share/sddm/themes 2>/dev/null || true
-chmod -R 755 /mnt/usr/share/sddm/themes/aequalyn 2>/dev/null || true
-# The desktop reads /usr/share/aequalyn/lockscreens.enabled with a watching
-# FileView; a mode-700 directory makes that fail with "Permission denied".
+chmod -R 755 /mnt/usr/share/sddm/themes/aequalyn* 2>/dev/null || true
+# The desktop reads these as the user; a mode-700 directory would fail it.
 chmod 755 /mnt/usr/share/aequalyn /mnt/etc/aequalyn 2>/dev/null || true
-[[ -e /mnt/usr/share/aequalyn/lockscreens.enabled ]] \
-    && chmod 644 /mnt/usr/share/aequalyn/lockscreens.enabled 2>/dev/null || true
 # Re-assert here as well: later steps can recreate a cache/db dir under a
 # restrictive umask, and an unreadable local db breaks pacman for users.
 for d in /mnt/var/lib/pacman /mnt/var/lib/pacman/local /mnt/var/lib/pacman/sync \

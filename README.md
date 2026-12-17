@@ -54,7 +54,7 @@ window too low for a page, the page scrolls.
 **3-4 · Disk and Packages** -- the target, the install mode, LUKS2 and the
 ESP size; then the profiles (minimal, always there, and casual, developer, creator,
 gamer, student, work and AI, any of them together), the browser, the terminal editor,
-the extras (web apps, Flatpak, login screen themes) and the package source, which
+the extras (web apps, Flatpak) and the package source, which
 proposes the bundled offline repository when there is no internet. The ISO bundles the
 base system: what the profiles add comes from the internet. On a machine started in
 legacy BIOS mode (GNOME Boxes' default) only the full-disk install is offered, and it adds

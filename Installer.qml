@@ -135,7 +135,6 @@ Scope {
     property bool gamingSession: true
     property bool flatpak: false
     property bool seedWebapps: true
-    property bool installLockscreens: false
     property string source: "auto"
     property string editor: "nano"
 
@@ -587,7 +586,7 @@ Scope {
                 applyProc.write(root.password + "\n");
             } catch (e) { console.warn("apply: could not hand the password over:", e); }
         }
-        environment: ({ "ASSUME_YES": "1", "AEQUALYN_NO_REBOOT": "1", "AEQUALYN_TEE_LOG": "1", "AEQUALYN_INSTALL_LOCKSCREENS": root.installLockscreens ? "1" : "0" })
+        environment: ({ "ASSUME_YES": "1", "AEQUALYN_NO_REBOOT": "1", "AEQUALYN_TEE_LOG": "1" })
         stdout: SplitParser { onRead: (line) => { root.appendLog(line); } }
         stderr: SplitParser { onRead: (line) => { root.appendLog(line); } }
         onExited: (code) => {
@@ -1784,12 +1783,6 @@ Scope {
                                     sub: root.t("Apps from Flathub, beside the Arch packages")
                                     checked: root.flatpak
                                     onToggled: v => root.flatpak = v
-                                }
-                                ToggleRow {
-                                    title: root.t("Login screen themes")
-                                    sub: root.t("Echo, pixie, qylock… about 400 MB to download, 600 MB on disk")
-                                    checked: root.installLockscreens
-                                    onToggled: v => root.installLockscreens = v
                                 }
                             }
                         }
