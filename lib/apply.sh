@@ -1198,7 +1198,7 @@ GID_T=$(awk -F: -v u="$USERNAME" '$1==u{print $4; exit}' /mnt/etc/passwd 2>/dev/
 [[ $UID_T =~ ^[0-9]+$ ]] || UID_T=1000
 [[ $GID_T =~ ^[0-9]+$ ]] || GID_T=1000
 mkdir -p "/mnt/home/$USERNAME"
-AEQUALYN_SEED_WEBAPPS="$SEED_WEBAPPS" AEQUALYN_WEBAPP_BROWSER="$BROWSER" \
+AEQUALYN_SEED_WEBAPPS="$SEED_WEBAPPS" AEQUALYN_WEBAPP_BROWSER=auto \
 AEQUALYN_COMPOSITORS="$COMPOSITORS" AEQUALYN_GAMING_SESSION="$GAMING_SESSION" \
     bash "$AEQUALYN_ROOT/install.sh" --target "/mnt/home/$USERNAME" --owner "$UID_T:$GID_T"
 # Make the browser chosen in the installer the installed user's default, so
