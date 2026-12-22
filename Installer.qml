@@ -136,6 +136,7 @@ Scope {
     property bool flatpak: false
     property bool seedWebapps: true
     property string source: "auto"
+    property bool sourceManual: false   // the user picked the source themselves (chip or import): probes must not shape it
     property string editor: "nano"
 
     property string themeMode: "wallpaper"
@@ -158,6 +159,12 @@ Scope {
     // Finish page even though the step bar is unlocked again for a retry;
     // the clamp must never yank the user off it.
     onStepChanged: {
+        // Entering Packages or Review is when the connectivity verdict
+        // matters: Wi-Fi may have been joined since startup, so re-probe
+        // now instead of trusting the startup result. The timer at netProc
+        // covers staying on one page.
+        if ((root.step === 3 || root.step === 5) && !root.online && !root.locked && !netProc.running)
+            netProc.running = true;
         if (root.step === 6 && (root.installFinished || root.installFailed)) return;
         if (root.step > root.maxAllowedStep) root.step = root.maxAllowedStep;
     }
@@ -258,7 +265,7 @@ Scope {
         if (typeof disk.efi_size_mb === "number" && disk.efi_size_mb >= 256)
             root.efiSizeMb = disk.efi_size_mb;
         const pkgs = d.packages || {};
-        if (pkgs.source) root.source = pkgs.source;
+        if (pkgs.source) { root.source = pkgs.source; root.sourceManual = true; }
         for (const p of root.profileDefs) root[p.key] = false;
         if (Array.isArray(pkgs.profiles)) {
             for (const pr of pkgs.profiles) {
@@ -487,21 +494,42 @@ Scope {
     }
 
     // Connectivity probe, the same check lib/apply.sh uses before picking the
-    // package source. Without internet the proposal defaults to the bundled
-    // offline repository, and a failed install shows the apology page instead
-    // of the AI debug session (which needs the network anyway).
+    // package source. Several well-known hosts in turn -- names first (DNS
+    // must work for the mirrors anyway), then plain IPs for when resolution
+    // is the broken part -- so one silent host does not read as "no internet"
+    // when the mirrors would work fine. Without internet the proposal
+    // defaults to the bundled offline repository, and a failed install shows
+    // the apology page instead of the AI debug session (which needs the
+    // network anyway).
     Process {
         id: netProc
         running: false
-        command: ["ping", "-c", "1", "-W", "2", "archlinux.org"]
+        command: ["sh", "-c", "for h in archlinux.org google.com cloudflare.com 1.1.1.1 8.8.8.8; do ping -c 1 -W 2 \"$h\" >/dev/null 2>&1 && exit 0; done; exit 1"]
         onExited: (code) => {
             root.netChecking = false;
             root.online = code === 0;
-            // Only shape the *proposal*: never fight an imported config, a
-            // manual choice or an install that already ran.
-            if (!root.online && !root.imported && !root.installStarted && root.source === "auto")
+            // Only shape the *proposal*: never fight an imported config or a
+            // manual choice. Both directions, or the offline proposal would
+            // latch: Wi-Fi joined after startup (a later probe succeeds) must
+            // hand the source back to "auto".
+            const shapeProposal = !root.imported && !root.locked && !root.sourceManual;
+            if (shapeProposal && !root.online && root.source === "auto")
                 root.source = "offline";
+            else if (shapeProposal && root.online && root.source === "offline")
+                root.source = "auto";
         }
+    }
+
+    // The startup probe runs before NetworkManager has an address on a slow
+    // join, so while offline keep re-checking every few seconds until the
+    // network answers or an install is running. Silent retries: netChecking
+    // stays false, so the Internet row does not flicker "Checking…" -- it
+    // simply flips to Connected when a probe lands.
+    Timer {
+        interval: 5000
+        repeat: true
+        running: !root.online && !root.locked
+        onTriggered: if (!netProc.running) netProc.running = true;
     }
 
     Process {
@@ -1736,7 +1764,7 @@ Scope {
                                     Chips {
                                         options: [{ key: "auto", label: root.t("Auto") }, { key: "offline", label: root.t("Offline") }, { key: "online", label: root.t("Online") }]
                                         current: root.source
-                                        onChosen: key => root.source = key
+                                        onChosen: key => { root.source = key; root.sourceManual = true; }
                                     }
                                 }
                                 Group {

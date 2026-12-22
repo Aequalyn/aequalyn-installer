@@ -190,8 +190,18 @@ EOF
     printf '%s' "$f"
 }
 
+net_reachable() { # the wizard probes the same way (Installer.qml): several hosts in
+    # turn, names first (DNS must work for the mirrors anyway), then plain IPs
+    # for when resolution is the broken part.
+    local h
+    for h in archlinux.org google.com cloudflare.com 1.1.1.1 8.8.8.8; do
+        ping -c 1 -W 2 "$h" >/dev/null 2>&1 && return 0
+    done
+    return 1
+}
+
 online_ready() {
-    ping -c 1 -W 2 archlinux.org >/dev/null 2>&1 || { WHY="no internet and no offline repo"; return 1; }
+    net_reachable || { WHY="no internet and no offline repo"; return 1; }
     info "initialising the pacman keyring ..."
     pacman-key --init >/dev/null 2>&1 || { WHY="pacman-key --init failed"; return 1; }
     pacman-key --populate archlinux >/dev/null 2>&1 || { WHY="pacman-key --populate archlinux failed"; return 1; }
@@ -1884,7 +1894,7 @@ AUR=$(python3 -c 'import tomllib;print(tomllib.load(open("'$C'","rb")).get("pack
 # would silently never arrive (Chromium, installed at install time, stays
 # the default browser below and Super/Mod+B keeps working either way).
 BROWSER_CHOICE=$(python3 -c 'import tomllib;print(tomllib.load(open("'$C'","rb")).get("packages",{}).get("browser","chromium"))' 2>/dev/null || echo chromium)
-if [[ "$AUR" == "True" || "$BROWSER_CHOICE" == "zen" ]] && ping -c1 -W2 archlinux.org >/dev/null 2>&1; then
+if [[ "$AUR" == "True" || "$BROWSER_CHOICE" == "zen" ]] && net_reachable; then
     if ! command -v yay >/dev/null 2>&1; then
         pacman -S --needed --noconfirm base-devel git >/dev/null 2>&1 || true
         su -c 'cd /tmp && git clone --depth 1 https://aur.archlinux.org/yay-bin.git && cd yay-bin && makepkg -si --noconfirm' -s /bin/bash "$(id -un 1000)" >/dev/null 2>&1 || true

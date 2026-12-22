@@ -135,9 +135,11 @@ invite changes -- the invite itself lives in the `discordInvite` property in
 - Offline failures get an apology page pointing at the log instead: there is
   no network to run an AI session on.
 
-Connectivity is probed the way `lib/apply.sh` probes it (`ping -c 1 -W 2
-archlinux.org`); with no internet the proposed package source also defaults
-to the bundled offline repository. The globe on the Identity page zooms on
+Connectivity is probed the way `lib/apply.sh` probes it (`ping -c 1 -W 2` against
+archlinux.org, google.com, cloudflare.com, 1.1.1.1 and 8.8.8.8 in turn, first
+answer wins), and the wizard keeps re-probing while offline, so Wi-Fi joined after
+the wizard opened is still seen; with no internet the proposed package source
+also defaults to the bundled offline repository. The globe on the Identity page zooms on
 Ctrl + wheel and leaves a plain wheel alone.
 
 ## The qt5 dialog hook

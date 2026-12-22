@@ -53,8 +53,11 @@ pacstrap, chroot config, Limine, snapper, Aequalyn desktop.
 
 ## Connectivity
 
-Probed like apply.sh: `ping -c 1 -W 2 archlinux.org`; with no internet package source
-defaults to bundled offline repository.
+Probed like apply.sh (`net_reachable`): `ping -c 1 -W 2` against archlinux.org,
+google.com, cloudflare.com, then 1.1.1.1 and 8.8.8.8, first answer wins; the wizard
+re-probes every 5 s while offline (and on entering Packages/Review), and a later
+success hands the proposed source back from offline to auto. With no internet the
+package source defaults to the bundled offline repository.
 
 ## Qt5 dialog hook
 

@@ -389,7 +389,13 @@ mount_from_fstab() {
     fi
 }
 
-online() { ping -c1 -W3 archlinux.org >/dev/null 2>&1; }
+online() { # several hosts in turn: one silent host is not "no internet"
+    local h
+    for h in archlinux.org google.com cloudflare.com 1.1.1.1 8.8.8.8; do
+        ping -c1 -W2 "$h" >/dev/null 2>&1 && return 0
+    done
+    return 1
+}
 
 # 1. pacman refuses packages ("invalid or corrupted package (PGP signature)")
 #    when the keyring is old or broken
