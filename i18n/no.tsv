@@ -1,0 +1,212 @@
+# The installer in this language: English, a tab, the translation (see strings.py)
+%1  ·  first %2	%1  ·  først %2
+%1 GB unpartitioned	%1 GB upartisjonert
+%1 opened in a terminal.	%1 ble åpnet i en terminal.
+2048 MB is recommended: the EFI partition holds the kernel, the initramfs and the boot menu, with room for snapshots and firmware updates.	2048 MB anbefales: EFI-partisjonen inneholder kjernen, initramfs og oppstartsmenyen, med plass til øyeblikksbilder og fastvareoppdateringer.
+Aequalyn Installer	Aequalyn-installasjon
+Aequalyn repair: %1	Aequalyn-reparasjon: %1
+Aequalyn's README, as it ships on this ISO	Aequalyns README, slik den ligger på denne ISO-en
+Aequalyn's README from this ISO: what it is, its desktop, its keys and its tools.	Aequalyns README på denne ISO-en: hva det er, skrivebordet, snarveiene og verktøyene.
+A file from an earlier install fills in every step: you review it and type a password.	En fil fra en tidligere installasjon fyller ut hvert trinn: du ser over det og skriver et passord.
+Again	Gjenta
+AI debug session opening in foot...	AI-feilsøking åpnes i foot...
+Apply failed (exit %1). See log: %2	Kunne ikke ta i bruk (kode %1). Se loggen: %2
+Applying…	Tar i bruk…
+Applying configuration...	Tar i bruk konfigurasjonen...
+Apply progress and log	Fremdrift og logg
+Apps	Apper
+Apps from Flathub, beside the Arch packages	Apper fra Flathub, ved siden av Arch-pakkene
+A root shell inside the installed system (arch-chroot), to fix it yourself. Type exit when you are done.	Et rotskall i det installerte systemet (arch-chroot), så du kan reparere det selv. Skriv exit når du er ferdig.
+A theme	Et tema
+A theme's own colours, the same whatever the wallpaper.	Temaets egne farger, de samme uansett bakgrunnsbilde.
+Aequalyn Gaming	Aequalyn Gaming
+Auto	Automatisk
+Back	Tilbake
+Battery	Batteri
+Browse	Bla gjennom
+Browser	Nettleser
+Casual	Hverdag
+Checking…	Kontrollerer…
+Choose a desktop to continue.	Velg et skrivebord for å fortsette.
+Colours	Farger
+Colours come from	Fargene kommer fra
+Computer	Datamaskin
+Computer name	Maskinnavn
+Connected: online installs available	Tilkoblet: installasjon over nettet er mulig
+Console keymap	Konsollens tastatur
+Could not write the debug skill (exit %1).	Kunne ikke skrive feilsøkingsfilen (kode %1).
+Creator	Skaper
+Debug	Feilsøk
+Desktop	Skrivebord
+Debug opens an AI repair session in a terminal; the first run may ask you to sign in.	Feilsøk åpner en AI-reparasjon i en terminal; første gang kan du bli bedt om å logge inn.
+Detection exited %1	Gjenkjenningen avsluttet med kode %1
+Detection failed: %1	Gjenkjenningen mislyktes: %1
+Developer	Utvikler
+Discord, Telegram, VLC, photos, torrents, calculator, clocks, weather	Discord, Telegram, VLC, bilder, torrenter, kalkulator, klokker, vær
+Disk	Disk
+Disks	Disker
+Drag to turn it, Ctrl + scroll to zoom, click a location to take its time zone.	Dra for å snu, Ctrl + rull for å zoome, klikk på et sted for å bruke tidssonen der.
+Dry run	Prøvekjøring
+Dry run complete. Config written to %1	Prøvekjøringen er ferdig. Konfigurasjonen ble skrevet til %1
+EFI partition	EFI-partisjon
+Encryption	Kryptering
+Encryption and boot	Kryptering og oppstart
+Encrypt the system (LUKS2)	Krypter systemet (LUKS2)
+Enjoy Your Distro!	Kos deg med distroen din!
+Enter a path to install.toml	Skriv inn stien til install.toml
+Erases the disk you chose and installs Aequalyn as its only system.	Sletter den valgte disken og installerer Aequalyn som eneste system.
+Every repair first asks for the disk Aequalyn is on and its system partition, unlocks it if it is encrypted, and mounts it. Then it does one of these:	Hver reparasjon spør først etter disken Aequalyn ligger på og systempartisjonen, låser den opp hvis den er kryptert, og monterer den. Så gjør den ett av dette:
+Every step writes into install.toml. You see it on Review, and nothing is installed until you approve it there.	Hvert trinn skrives til install.toml. Du ser det under Se over, og ingenting installeres før du godkjenner det der.
+Every wallpaper paints the desktop, the apps and the terminal in its own colours.	Hvert bakgrunnsbilde farger skrivebordet, appene og terminalen i sine egne farger.
+Extras	Ekstra
+Failed to write config (exit %1).	Kunne ikke skrive konfigurasjonen (kode %1).
+File	Fil
+Finish	Fullfør
+Firmware	Fastvare
+Fix an Aequalyn already on a disk: refresh its keyring, reinstall its kernel or bootloader, or open a shell in it.	Reparer et Aequalyn som allerede er på en disk: forny nøkkelringen, installer kjernen eller oppstartslasteren på nytt, eller åpne et skall i det.
+Fix an installed Aequalyn from the live system	Reparer et installert Aequalyn fra live-systemet
+For a desktop that lost its sessions: reinstalls the compositor(s) you choose (at least one daily one) and their login entries, restages their home files, and can restore your settings from a backup in ~/.local/state/aequalyn/backups/.	For et skrivebord som har mistet øktene sine: installerer compositorene du velger på nytt (minst én til daglig bruk) med innloggingsoppføringene, legger tilbake filene deres i hjemmemappen og kan gjenopprette innstillingene dine fra en sikkerhetskopi i ~/.local/state/aequalyn/backups/.
+For a computer that no longer shows Aequalyn when it starts: puts Limine back, with the firmware's boot entry and the menu's entries.	For en datamaskin som ikke lenger viser Aequalyn ved oppstart: legger tilbake Limine, med fastvarens oppstartsoppføring og menyens oppføringer.
+For a system that stops while starting: reinstalls its kernels and rebuilds the boot files. Without internet it uses the kernel on this ISO.	For et system som stopper under oppstart: installerer kjernene på nytt og bygger oppstartsfilene på nytt. Uten internett brukes kjernen på denne ISO-en.
+For updates that fail with "invalid or corrupted package (PGP signature)": sets up pacman's keys again and, online, installs the newest keyring.	For oppdateringer som feiler med «invalid or corrupted package (PGP signature)»: setter opp nøklene til pacman på nytt og installerer den nyeste nøkkelringen når du er på nett.
+For your account and for root; it unlocks the disk too when encryption is on.	For kontoen din og for root; det låser også opp disken når kryptering er på.
+Found on %1	Funnet på %1
+From a theme	Fra et tema
+From the wallpaper	Fra bakgrunnsbildet
+From the wallpaper, light	Fra bakgrunnsbildet, lyst
+Gaming session	Spilløkt
+Gamer	Spiller
+Graphics	Grafikk
+GTK apps follow the colours	GTK-apper følger fargene
+Hardware proposal and overview	Forslag og oversikt over maskinvaren
+Hostname, username, timezone and a matching password are required to continue.	Maskinnavn, brukernavn, tidssone og like passord kreves for å fortsette.
+Hostname, user, timezone, password	Maskinnavn, bruker, tidssone, passord
+How	Hvordan
+Identity	Identitet
+Imported %1	%1 ble importert
+Imported config loaded. Review and apply.	Importert konfigurasjon er lastet inn. Se over og ta i bruk.
+Imported configs don't store passwords: type one before installing.	Importerte konfigurasjoner lagrer ikke passord: skriv ett før du installerer.
+Import failed: %1	Importen mislyktes: %1
+Import install.toml	Importer install.toml
+Install	Installer
+Install Aequalyn	Installer Aequalyn
+Installation complete	Installasjonen er fullført
+Installation complete. Log: %1	Installasjonen er fullført. Logg: %1
+Installation failed	Installasjonen mislyktes
+Installer	Installasjon
+Installing Aequalyn…	Installerer Aequalyn…
+Install on	Installer på
+Install, repair, or read the manual first	Installer, reparer eller les håndboken først
+Internet	Internett
+Its name on the network, your account, and the keyboard layout of the text console.	Navnet på nettverket, kontoen din og tastaturoppsettet i tekstkonsollen.
+Its widgets from left to right; move them later on the Bar page of Settings.	Widgetene fra venstre til høyre; flytt dem senere på siden Linje i Innstillinger.
+Join us at	Bli med oss på
+Keeps Windows and installs Aequalyn in the free space beside it.	Beholder Windows og installerer Aequalyn på den ledige plassen ved siden av.
+keymap %1	tastatur %1
+Language	Språk
+Left	Venstre
+Light	Lyst
+Light colours, made from the wallpaper.	Lyse farger, laget fra bakgrunnsbildet.
+Load	Last inn
+Log: %1	Logg: %1
+Look again	Se etter på nytt
+Looking…	Ser etter…
+Looking at your hardware…	Undersøker maskinvaren din…
+Manual	Manuelt
+Memory	Minne
+Middle	Midten
+Minimal	Minimal
+Need a hand?	Trenger du hjelp?
+Next	Neste
+Next to Windows	Ved siden av Windows
+No disk found to install on.	Fant ingen disk å installere på.
+No disk selected.	Ingen disk er valgt.
+No internet connection: the bundled offline repository is proposed, and an Online source would fail to download packages.	Ingen internettforbindelse: det medfølgende frakoblede arkivet foreslås, for en nettkilde kan ikke laste ned pakker.
+No internet connection: the bundled offline repository is proposed, and Online as a package source could not download anything.	Ingen internettforbindelse: det medfølgende frakoblede arkivet foreslås, for «På nett» kan ikke laste ned noe.
+none	ingen
+Not connected: the offline install is proposed	Ikke tilkoblet: frakoblet installasjon foreslås
+Not found	Ikke funnet
+Nothing is written to disk until you press Install.	Ingenting skrives til disken før du trykker på Installer.
+not root	ikke root
+Not running as root: installing and repairing need it (start with sudo aequalyn-install).	Kjører ikke som root: det kreves for å installere og reparere (start med sudo aequalyn-install).
+Off	Av
+Offline	Frakoblet
+Ollama, llama.cpp and PyTorch	Ollama, llama.cpp og PyTorch
+Choose at least one: the computer boots into the first chosen one (Hyprland, then niri, then labwc). The others can be installed later with aequalyn install compositor <name>.	Velg minst én: datamaskinen starter i den første valgte (Hyprland, så niri, så labwc). De andre kan installeres senere med aequalyn install compositor <name>.
+Online	På nett
+On (LUKS2)	På (LUKS2)
+Or start from a saved install.toml	Eller start fra en lagret install.toml
+Packages	Pakker
+Packages from	Pakker fra
+Password	Passord
+Passwords empty or do not match.	Passordene er tomme eller ikke like.
+Preparing the AI debug session...	Forbereder AI-feilsøkingen...
+Processor	Prosessor
+Profiles	Profiler
+Profiles, browser, sources	Profiler, nettleser, kilder
+Put Aequalyn on this computer: choose a disk, your account and your apps, review everything, then install.	Legg Aequalyn på denne datamaskinen: velg en disk, kontoen din og appene dine, se over alt, og installer.
+Read the manual	Les håndboken
+Reboot failed (exit %1). Reboot manually.	Omstarten mislyktes (kode %1). Start på nytt manuelt.
+Rebooting...	Starter på nytt...
+Rebooting…	Starter på nytt…
+Rebooting into your new system...	Starter på nytt i det nye systemet ditt...
+Reboot Now	Start på nytt nå
+Refresh the Arch Linux keyring	Forny nøkkelringen til Arch Linux
+Reinstall a compositor	Installer en compositor på nytt
+Reinstall the bootloader	Installer oppstartslasteren på nytt
+Reinstall the kernel	Installer kjernen på nytt
+Repair	Reparer
+Repair an installation	Reparer en installasjon
+Repair needs root: start the installer with sudo aequalyn-install.	Reparasjon krever root: start installasjonen med sudo aequalyn-install.
+Retry install	Prøv på nytt
+Review	Se over
+Review install.toml and apply	Se over install.toml og ta i bruk
+Right	Høyre
+Scan the code with your phone to get to us for help.	Skann koden med telefonen for å få hjelp av oss.
+Select a target disk to continue.	Velg en måldisk for å fortsette.
+Student	Student
+Summary	Sammendrag
+Target disk, mode, encryption	Måldisk, modus, kryptering
+Terminal editor	Terminalredigerer
+The base system and nothing more	Grunnsystemet og ingenting mer
+The gamescope console session (runs on Hyprland)	Konsolløkten til gamescope (kjører på Hyprland)
+The base system is always there: Chromium, Files, a terminal. Minimal leaves it at that; the others add to it, any of them together.	Grunnsystemet er alltid med: Chromium, Filer, en terminal. Minimal stopper der; de andre legger til mer, og kan kombineres fritt.
+The disk Aequalyn goes on. The live USB you started from isn't listed.	Disken Aequalyn skal ligge på. Live-USB-en du startet fra, vises ikke.
+The ISO bundles the base system only: what these profiles add is downloaded, at the first start with internet.	ISO-en inneholder bare grunnsystemet: det disse profilene legger til, lastes ned ved første oppstart med internett.
+The manual	Håndboken
+The manual (README.md) is not on this system.	Håndboken (README.md) finnes ikke på dette systemet.
+Theme and GTK apps	Tema og GTK-apper
+The password can't be empty.	Passordet kan ikke være tomt.
+✓  The passwords match.	✓  Passordene er like.
+The top bar, at first start	Topplinjen ved første oppstart
+The computer name takes letters, digits and dashes (not at the start or end), up to 63.	Maskinnavnet kan ha bokstaver, tall og bindestreker (ikke først eller sist), opptil 63.
+The username takes lowercase letters, digits, _ and -, starts with a letter, and is not a system account like root.	Brukernavnet kan ha små bokstaver, tall, _ og -, begynner med en bokstav og er ikke en systemkonto som root.
+The keymap is a name like us, uk or de-latin1.	Tastaturet er et navn som us, uk eller de-latin1.
+The two passwords don't match.	De to passordene er ikke like.
+The wallpaper	Bakgrunnsbildet
+Third-party GTK apps take the desktop's colours too	GTK-apper fra andre bruker også fargene på skrivebordet
+This computer, and you	Denne datamaskinen og du
+Time zone	Tidssone
+User	Bruker
+Uses the partitions you prepared yourself; nothing else is changed.	Bruker partisjonene du selv har klargjort; ingenting annet endres.
+Use this computer's	Bruk den på denne maskinen
+Web apps	Nettapper
+Welcome	Velkommen
+We're sorry	Vi beklager
+What it proposes	Forslaget
+What the installer found. Everything it proposes can be changed in the next steps.	Dette fant installasjonen. Alt den foreslår, kan endres i de neste trinnene.
+What would you like to do?	Hva vil du gjøre?
+Whole disk	Hele disken
+Windows	Windows
+Work	Jobb
+Write install.toml (dry run)	Skriv install.toml (prøvekjøring)
+Writes install.toml and installs nothing	Skriver install.toml og installerer ingenting
+Writing…	Skriver…
+Writing configuration...	Skriver konfigurasjonen...
+Written to	Skrevet til
+Yes, a laptop	Ja, en bærbar
+Your choices, in one file	Valgene dine i én fil
+Your computer	Datamaskinen din
+Your installation failed. Please look at the log, then retry.	Installasjonen mislyktes. Se i loggen og prøv på nytt.
+Your password unlocks it at every start.	Passordet ditt låser den opp ved hver oppstart.
+Your username	Brukernavnet ditt

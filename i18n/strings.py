@@ -267,6 +267,7 @@ ROWS = [
  "De ISO bevat alleen het basissysteem: wat deze profielen toevoegen wordt gedownload bij de eerste start met internet.",
  "L'ISO ne contient que le système de base : ce que ces profils ajoutent est téléchargé au premier démarrage avec internet.",
  "La ISO solo incluye el sistema base: lo que añaden estos perfiles se descarga en el primer arranque con internet."),
+("The manual", "Manualul", "De handleiding", "Le manuel", "El manual"),
 ("The manual (README.md) is not on this system.", "Manualul (README.md) nu se află pe acest sistem.", "De handleiding (README.md) staat niet op dit systeem.", "Le manuel (README.md) n'est pas sur ce système.", "El manual (README.md) no está en este sistema."),
 ("Theme and GTK apps", "Temă și aplicații GTK", "Thema en GTK-apps", "Thème et applications GTK", "Tema y aplicaciones GTK"),
 ("The password can't be empty.", "Parola nu poate fi goală.", "Het wachtwoord mag niet leeg zijn.", "Le mot de passe ne peut pas être vide.", "La contraseña no puede estar vacía."),

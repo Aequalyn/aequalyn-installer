@@ -1,0 +1,212 @@
+# The installer in this language: English, a tab, the translation (see strings.py)
+%1  ·  first %2	%1  ·  zuerst %2
+%1 GB unpartitioned	%1 GB unpartitioniert
+%1 opened in a terminal.	%1 wurde in einem Terminal geöffnet.
+2048 MB is recommended: the EFI partition holds the kernel, the initramfs and the boot menu, with room for snapshots and firmware updates.	2048 MB werden empfohlen: Die EFI-Partition enthält den Kernel, das Initramfs und das Startmenü, mit Platz für Snapshots und Firmware-Updates.
+Aequalyn Installer	Aequalyn-Installation
+Aequalyn repair: %1	Aequalyn-Reparatur: %1
+Aequalyn's README, as it ships on this ISO	Die README von Aequalyn, wie sie auf diesem ISO liegt
+Aequalyn's README from this ISO: what it is, its desktop, its keys and its tools.	Die README von Aequalyn auf diesem ISO: was es ist, sein Desktop, seine Tasten und seine Werkzeuge.
+A file from an earlier install fills in every step: you review it and type a password.	Eine Datei einer früheren Installation füllt jeden Schritt aus: Du prüfst alles und gibst ein Passwort ein.
+Again	Wiederholen
+AI debug session opening in foot...	KI-Debugsitzung wird in foot geöffnet...
+Apply failed (exit %1). See log: %2	Anwenden fehlgeschlagen (Code %1). Siehe Protokoll: %2
+Applying…	Wird angewendet…
+Applying configuration...	Konfiguration wird angewendet...
+Apply progress and log	Fortschritt und Protokoll
+Apps	Apps
+Apps from Flathub, beside the Arch packages	Apps von Flathub, neben den Arch-Paketen
+A root shell inside the installed system (arch-chroot), to fix it yourself. Type exit when you are done.	Eine Root-Shell im installierten System (arch-chroot), um es selbst zu reparieren. Gib exit ein, wenn du fertig bist.
+A theme	Ein Theme
+A theme's own colours, the same whatever the wallpaper.	Die eigenen Farben eines Themes, immer gleich, egal welches Hintergrundbild.
+Aequalyn Gaming	Aequalyn Gaming
+Auto	Automatisch
+Back	Zurück
+Battery	Akku
+Browse	Durchsuchen
+Browser	Browser
+Casual	Alltag
+Checking…	Wird geprüft…
+Choose a desktop to continue.	Wähle einen Desktop, um fortzufahren.
+Colours	Farben
+Colours come from	Farben aus
+Computer	Computer
+Computer name	Computername
+Connected: online installs available	Verbunden: Online-Installation möglich
+Console keymap	Tastaturbelegung der Konsole
+Could not write the debug skill (exit %1).	Die Debug-Anleitung konnte nicht geschrieben werden (Code %1).
+Creator	Kreativ
+Debug	Debug
+Desktop	Desktop
+Debug opens an AI repair session in a terminal; the first run may ask you to sign in.	Debug öffnet eine KI-Reparatursitzung in einem Terminal; beim ersten Mal musst du dich eventuell anmelden.
+Detection exited %1	Erkennung mit Code %1 beendet
+Detection failed: %1	Erkennung fehlgeschlagen: %1
+Developer	Entwicklung
+Discord, Telegram, VLC, photos, torrents, calculator, clocks, weather	Discord, Telegram, VLC, Fotos, Torrents, Rechner, Uhren, Wetter
+Disk	Datenträger
+Disks	Datenträger
+Drag to turn it, Ctrl + scroll to zoom, click a location to take its time zone.	Ziehen zum Drehen, Strg + Mausrad zum Zoomen, klicke auf einen Ort, um seine Zeitzone zu übernehmen.
+Dry run	Probelauf
+Dry run complete. Config written to %1	Probelauf fertig. Konfiguration geschrieben nach %1
+EFI partition	EFI-Partition
+Encryption	Verschlüsselung
+Encryption and boot	Verschlüsselung und Start
+Encrypt the system (LUKS2)	System verschlüsseln (LUKS2)
+Enjoy Your Distro!	Viel Spaß mit deiner Distro!
+Enter a path to install.toml	Gib einen Pfad zu install.toml ein
+Erases the disk you chose and installs Aequalyn as its only system.	Löscht den gewählten Datenträger und installiert Aequalyn als einziges System.
+Every repair first asks for the disk Aequalyn is on and its system partition, unlocks it if it is encrypted, and mounts it. Then it does one of these:	Jede Reparatur fragt zuerst nach dem Datenträger mit Aequalyn und dessen Systempartition, entsperrt sie, falls sie verschlüsselt ist, und hängt sie ein. Dann macht sie eines davon:
+Every step writes into install.toml. You see it on Review, and nothing is installed until you approve it there.	Jeder Schritt schreibt in install.toml. Du siehst es unter Prüfen, und nichts wird installiert, bevor du dort zustimmst.
+Every wallpaper paints the desktop, the apps and the terminal in its own colours.	Jedes Hintergrundbild färbt den Desktop, die Apps und das Terminal in seinen eigenen Farben.
+Extras	Extras
+Failed to write config (exit %1).	Konfiguration konnte nicht geschrieben werden (Code %1).
+File	Datei
+Finish	Fertig
+Firmware	Firmware
+Fix an Aequalyn already on a disk: refresh its keyring, reinstall its kernel or bootloader, or open a shell in it.	Repariere ein Aequalyn, das schon auf einem Datenträger ist: Schlüsselbund erneuern, Kernel oder Bootloader neu installieren oder eine Shell darin öffnen.
+Fix an installed Aequalyn from the live system	Ein installiertes Aequalyn vom Live-System aus reparieren
+For a desktop that lost its sessions: reinstalls the compositor(s) you choose (at least one daily one) and their login entries, restages their home files, and can restore your settings from a backup in ~/.local/state/aequalyn/backups/.	Für einen Desktop, der seine Sitzungen verloren hat: installiert die gewählten Compositoren neu (mindestens einen für den Alltag) samt ihren Anmeldeeinträgen, legt ihre Dateien im Home-Ordner neu an und kann deine Einstellungen aus einer Sicherung in ~/.local/state/aequalyn/backups/ wiederherstellen.
+For a computer that no longer shows Aequalyn when it starts: puts Limine back, with the firmware's boot entry and the menu's entries.	Für einen Computer, der beim Start kein Aequalyn mehr anzeigt: richtet Limine wieder ein, mit dem Starteintrag der Firmware und den Einträgen des Menüs.
+For a system that stops while starting: reinstalls its kernels and rebuilds the boot files. Without internet it uses the kernel on this ISO.	Für ein System, das beim Start stehen bleibt: installiert die Kernel neu und erstellt die Startdateien neu. Ohne Internet wird der Kernel von diesem ISO verwendet.
+For updates that fail with "invalid or corrupted package (PGP signature)": sets up pacman's keys again and, online, installs the newest keyring.	Für Updates, die mit „invalid or corrupted package (PGP signature)“ scheitern: richtet die Schlüssel von pacman neu ein und installiert online den neuesten Schlüsselbund.
+For your account and for root; it unlocks the disk too when encryption is on.	Für dein Konto und für root; bei aktiver Verschlüsselung entsperrt es auch den Datenträger.
+Found on %1	Gefunden auf %1
+From a theme	Aus einem Theme
+From the wallpaper	Aus dem Hintergrundbild
+From the wallpaper, light	Aus dem Hintergrundbild, hell
+Gaming session	Gaming-Sitzung
+Gamer	Gaming
+Graphics	Grafik
+GTK apps follow the colours	GTK-Apps folgen den Farben
+Hardware proposal and overview	Hardware-Vorschlag und Überblick
+Hostname, username, timezone and a matching password are required to continue.	Computername, Benutzername, Zeitzone und ein übereinstimmendes Passwort sind nötig, um fortzufahren.
+Hostname, user, timezone, password	Computername, Benutzer, Zeitzone, Passwort
+How	Wie
+Identity	Identität
+Imported %1	%1 importiert
+Imported config loaded. Review and apply.	Importierte Konfiguration geladen. Prüfen und anwenden.
+Imported configs don't store passwords: type one before installing.	Importierte Konfigurationen enthalten keine Passwörter: Gib vor dem Installieren eines ein.
+Import failed: %1	Import fehlgeschlagen: %1
+Import install.toml	install.toml importieren
+Install	Installieren
+Install Aequalyn	Aequalyn installieren
+Installation complete	Installation abgeschlossen
+Installation complete. Log: %1	Installation abgeschlossen. Protokoll: %1
+Installation failed	Installation fehlgeschlagen
+Installer	Installation
+Installing Aequalyn…	Aequalyn wird installiert…
+Install on	Installieren auf
+Install, repair, or read the manual first	Installieren, reparieren oder zuerst das Handbuch lesen
+Internet	Internet
+Its name on the network, your account, and the keyboard layout of the text console.	Sein Name im Netzwerk, dein Konto und die Tastaturbelegung der Textkonsole.
+Its widgets from left to right; move them later on the Bar page of Settings.	Seine Widgets von links nach rechts; verschiebe sie später auf der Seite Leiste in den Einstellungen.
+Join us at	Besuche uns auf
+Keeps Windows and installs Aequalyn in the free space beside it.	Behält Windows und installiert Aequalyn im freien Platz daneben.
+keymap %1	Tastaturbelegung %1
+Language	Sprache
+Left	Links
+Light	Hell
+Light colours, made from the wallpaper.	Helle Farben, aus dem Hintergrundbild erzeugt.
+Load	Laden
+Log: %1	Protokoll: %1
+Look again	Nochmal suchen
+Looking…	Wird gesucht…
+Looking at your hardware…	Deine Hardware wird untersucht…
+Manual	Manuell
+Memory	Arbeitsspeicher
+Middle	Mitte
+Minimal	Minimal
+Need a hand?	Brauchst du Hilfe?
+Next	Weiter
+Next to Windows	Neben Windows
+No disk found to install on.	Kein Datenträger zum Installieren gefunden.
+No disk selected.	Kein Datenträger ausgewählt.
+No internet connection: the bundled offline repository is proposed, and an Online source would fail to download packages.	Keine Internetverbindung: Vorgeschlagen wird die mitgelieferte Offline-Paketquelle, eine Online-Quelle könnte keine Pakete herunterladen.
+No internet connection: the bundled offline repository is proposed, and Online as a package source could not download anything.	Keine Internetverbindung: Vorgeschlagen wird die mitgelieferte Offline-Paketquelle, „Online“ könnte nichts herunterladen.
+none	keine
+Not connected: the offline install is proposed	Nicht verbunden: Offline-Installation vorgeschlagen
+Not found	Nicht gefunden
+Nothing is written to disk until you press Install.	Es wird nichts auf den Datenträger geschrieben, bis du auf Installieren drückst.
+not root	nicht root
+Not running as root: installing and repairing need it (start with sudo aequalyn-install).	Läuft nicht als root: Zum Installieren und Reparieren ist das nötig (starte mit sudo aequalyn-install).
+Off	Aus
+Offline	Offline
+Ollama, llama.cpp and PyTorch	Ollama, llama.cpp und PyTorch
+Choose at least one: the computer boots into the first chosen one (Hyprland, then niri, then labwc). The others can be installed later with aequalyn install compositor <name>.	Wähle mindestens einen: Der Computer startet in den ersten gewählten (Hyprland, dann niri, dann labwc). Die anderen kannst du später mit aequalyn install compositor <name> installieren.
+Online	Online
+On (LUKS2)	An (LUKS2)
+Or start from a saved install.toml	Oder mit einer gespeicherten install.toml beginnen
+Packages	Pakete
+Packages from	Pakete von
+Password	Passwort
+Passwords empty or do not match.	Passwörter sind leer oder stimmen nicht überein.
+Preparing the AI debug session...	KI-Debugsitzung wird vorbereitet...
+Processor	Prozessor
+Profiles	Profile
+Profiles, browser, sources	Profile, Browser, Quellen
+Put Aequalyn on this computer: choose a disk, your account and your apps, review everything, then install.	Bring Aequalyn auf diesen Computer: Wähle einen Datenträger, dein Konto und deine Apps, prüfe alles und installiere dann.
+Read the manual	Handbuch lesen
+Reboot failed (exit %1). Reboot manually.	Neustart fehlgeschlagen (Code %1). Starte von Hand neu.
+Rebooting...	Neustart...
+Rebooting…	Neustart…
+Rebooting into your new system...	Neustart in dein neues System...
+Reboot Now	Jetzt neu starten
+Refresh the Arch Linux keyring	Schlüsselbund von Arch Linux erneuern
+Reinstall a compositor	Compositor neu installieren
+Reinstall the bootloader	Bootloader neu installieren
+Reinstall the kernel	Kernel neu installieren
+Repair	Reparieren
+Repair an installation	Eine Installation reparieren
+Repair needs root: start the installer with sudo aequalyn-install.	Zum Reparieren ist root nötig: Starte die Installation mit sudo aequalyn-install.
+Retry install	Erneut installieren
+Review	Prüfen
+Review install.toml and apply	install.toml prüfen und anwenden
+Right	Rechts
+Scan the code with your phone to get to us for help.	Scanne den Code mit deinem Telefon, um uns um Hilfe zu bitten.
+Select a target disk to continue.	Wähle einen Zieldatenträger, um fortzufahren.
+Student	Studium
+Summary	Zusammenfassung
+Target disk, mode, encryption	Zieldatenträger, Modus, Verschlüsselung
+Terminal editor	Terminal-Editor
+The base system and nothing more	Das Grundsystem und sonst nichts
+The gamescope console session (runs on Hyprland)	Die Konsolensitzung von gamescope (läuft auf Hyprland)
+The base system is always there: Chromium, Files, a terminal. Minimal leaves it at that; the others add to it, any of them together.	Das Grundsystem ist immer dabei: Chromium, Dateien, ein Terminal. Minimal belässt es dabei; die anderen ergänzen es, beliebig kombinierbar.
+The disk Aequalyn goes on. The live USB you started from isn't listed.	Der Datenträger, auf den Aequalyn kommt. Der Live-USB-Stick, von dem du gestartet hast, ist nicht aufgeführt.
+The ISO bundles the base system only: what these profiles add is downloaded, at the first start with internet.	Das ISO enthält nur das Grundsystem: Was diese Profile ergänzen, wird beim ersten Start mit Internet heruntergeladen.
+The manual	Das Handbuch
+The manual (README.md) is not on this system.	Das Handbuch (README.md) ist nicht auf diesem System.
+Theme and GTK apps	Theme und GTK-Apps
+The password can't be empty.	Das Passwort darf nicht leer sein.
+✓  The passwords match.	✓  Die Passwörter stimmen überein.
+The top bar, at first start	Die obere Leiste beim ersten Start
+The computer name takes letters, digits and dashes (not at the start or end), up to 63.	Der Computername erlaubt Buchstaben, Ziffern und Bindestriche (nicht am Anfang oder Ende), bis zu 63.
+The username takes lowercase letters, digits, _ and -, starts with a letter, and is not a system account like root.	Der Benutzername erlaubt Kleinbuchstaben, Ziffern, _ und -, beginnt mit einem Buchstaben und ist kein Systemkonto wie root.
+The keymap is a name like us, uk or de-latin1.	Die Tastaturbelegung ist ein Name wie us, uk oder de-latin1.
+The two passwords don't match.	Die beiden Passwörter stimmen nicht überein.
+The wallpaper	Das Hintergrundbild
+Third-party GTK apps take the desktop's colours too	Auch GTK-Apps von Drittanbietern übernehmen die Farben des Desktops
+This computer, and you	Dieser Computer und du
+Time zone	Zeitzone
+User	Benutzer
+Uses the partitions you prepared yourself; nothing else is changed.	Verwendet die Partitionen, die du selbst vorbereitet hast; sonst wird nichts geändert.
+Use this computer's	Die dieses Computers verwenden
+Web apps	Web-Apps
+Welcome	Willkommen
+We're sorry	Das tut uns leid
+What it proposes	Der Vorschlag
+What the installer found. Everything it proposes can be changed in the next steps.	Was die Installation gefunden hat. Alles, was sie vorschlägt, lässt sich in den nächsten Schritten ändern.
+What would you like to do?	Was möchtest du tun?
+Whole disk	Ganzer Datenträger
+Windows	Windows
+Work	Arbeit
+Write install.toml (dry run)	install.toml schreiben (Probelauf)
+Writes install.toml and installs nothing	Schreibt install.toml und installiert nichts
+Writing…	Wird geschrieben…
+Writing configuration...	Konfiguration wird geschrieben...
+Written to	Geschrieben nach
+Yes, a laptop	Ja, ein Laptop
+Your choices, in one file	Deine Auswahl in einer Datei
+Your computer	Dein Computer
+Your installation failed. Please look at the log, then retry.	Deine Installation ist fehlgeschlagen. Sieh dir das Protokoll an und versuche es dann erneut.
+Your password unlocks it at every start.	Dein Passwort entsperrt ihn bei jedem Start.
+Your username	Dein Benutzername

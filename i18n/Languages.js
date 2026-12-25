@@ -4,12 +4,26 @@
 .import "nl.js" as Nl
 .import "fr.js" as Fr
 .import "es.js" as Es
+.import "de.js" as De
+.import "pt.js" as Pt
+.import "pl.js" as Pl
+.import "sv.js" as Sv
+.import "no.js" as No
+.import "da.js" as Da
+.import "fi.js" as Fi
 
 var languages = [
     { code: "en", name: "English", locale: "en_US.UTF-8" },
     { code: "ro", name: "Română", locale: "ro_RO.UTF-8" },
     { code: "nl", name: "Nederlands", locale: "nl_NL.UTF-8" },
     { code: "fr", name: "Français", locale: "fr_FR.UTF-8" },
-    { code: "es", name: "Español", locale: "es_ES.UTF-8" }
+    { code: "es", name: "Español", locale: "es_ES.UTF-8" },
+    { code: "de", name: "Deutsch", locale: "de_DE.UTF-8" },
+    { code: "pt", name: "Português", locale: "pt_PT.UTF-8" },
+    { code: "pl", name: "Polski", locale: "pl_PL.UTF-8" },
+    { code: "sv", name: "Svenska", locale: "sv_SE.UTF-8" },
+    { code: "no", name: "Norsk", locale: "nb_NO.UTF-8" },
+    { code: "da", name: "Dansk", locale: "da_DK.UTF-8" },
+    { code: "fi", name: "Suomi", locale: "fi_FI.UTF-8" }
 ];
-var catalogs = { ro: Ro.strings, nl: Nl.strings, fr: Fr.strings, es: Es.strings };
+var catalogs = { ro: Ro.strings, nl: Nl.strings, fr: Fr.strings, es: Es.strings, de: De.strings, pt: Pt.strings, pl: Pl.strings, sv: Sv.strings, no: No.strings, da: Da.strings, fi: Fi.strings };

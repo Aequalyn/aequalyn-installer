@@ -174,6 +174,7 @@ var strings = {
  "The disk Aequalyn goes on. The live USB you started from isn't listed.": "Le disque où va Aequalyn. La clé USB live depuis laquelle vous avez démarré n'est pas listée.",
  "The gamescope console session (runs on Hyprland)": "La session console gamescope (tourne sur Hyprland)",
  "The keymap is a name like us, uk or de-latin1.": "La disposition est un nom comme us, uk ou de-latin1.",
+ "The manual": "Le manuel",
  "The manual (README.md) is not on this system.": "Le manuel (README.md) n'est pas sur ce système.",
  "The password can't be empty.": "Le mot de passe ne peut pas être vide.",
  "The top bar, at first start": "La barre du haut, au premier démarrage",

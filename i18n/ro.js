@@ -174,6 +174,7 @@ var strings = {
  "The disk Aequalyn goes on. The live USB you started from isn't listed.": "Discul pe care se instalează Aequalyn. Stick-ul live de pe care ai pornit nu apare.",
  "The gamescope console session (runs on Hyprland)": "Sesiunea consolă gamescope (rulează pe Hyprland)",
  "The keymap is a name like us, uk or de-latin1.": "Keymap-ul este un nume precum us, uk sau de-latin1.",
+ "The manual": "Manualul",
  "The manual (README.md) is not on this system.": "Manualul (README.md) nu se află pe acest sistem.",
  "The password can't be empty.": "Parola nu poate fi goală.",
  "The top bar, at first start": "Bara de sus, la prima pornire",

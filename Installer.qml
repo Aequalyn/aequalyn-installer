@@ -1301,7 +1301,7 @@ Scope {
                             Layout.fillWidth: true
                             Text {
                                 text: root.page === "install" ? root.stepNames[root.step]
-                                    : root.page === "repair" ? root.t("Repair") : root.page === "manual" ? root.t("Manual") : root.t("Welcome")
+                                    : root.page === "repair" ? root.t("Repair") : root.page === "manual" ? root.t("The manual") : root.t("Welcome")
                                 color: root.textPrimary
                                 font.pixelSize: 18
                                 font.weight: Font.DemiBold

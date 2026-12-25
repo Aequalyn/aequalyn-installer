@@ -1,0 +1,212 @@
+# The installer in this language: English, a tab, the translation (see strings.py)
+%1  ·  first %2	%1  ·  ensin %2
+%1 GB unpartitioned	%1 Gt osioimatta
+%1 opened in a terminal.	%1 avattiin päätteeseen.
+2048 MB is recommended: the EFI partition holds the kernel, the initramfs and the boot menu, with room for snapshots and firmware updates.	Suositus on 2048 Mt: EFI-osiolla ovat ydin, initramfs ja käynnistysvalikko, ja tilaa jää tilannevedoksille ja laiteohjelmistopäivityksille.
+Aequalyn Installer	Aequalynin asennus
+Aequalyn repair: %1	Aequalynin korjaus: %1
+Aequalyn's README, as it ships on this ISO	Aequalynin README sellaisena kuin se on tällä ISO-levykuvalla
+Aequalyn's README from this ISO: what it is, its desktop, its keys and its tools.	Aequalynin README tältä ISO-levykuvalta: mikä se on, sen työpöytä, pikanäppäimet ja työkalut.
+A file from an earlier install fills in every step: you review it and type a password.	Aiemman asennuksen tiedosto täyttää jokaisen vaiheen: tarkistat sen ja kirjoitat salasanan.
+Again	Uudelleen
+AI debug session opening in foot...	Tekoälyn vianetsintä avautuu footissa...
+Apply failed (exit %1). See log: %2	Käyttöönotto epäonnistui (koodi %1). Katso loki: %2
+Applying…	Otetaan käyttöön…
+Applying configuration...	Otetaan määritykset käyttöön...
+Apply progress and log	Edistyminen ja loki
+Apps	Sovellukset
+Apps from Flathub, beside the Arch packages	Flathubin sovellukset Archin pakettien rinnalla
+A root shell inside the installed system (arch-chroot), to fix it yourself. Type exit when you are done.	Pääkäyttäjän komentotulkki asennetussa järjestelmässä (arch-chroot), jotta voit korjata sen itse. Kirjoita exit, kun olet valmis.
+A theme	Teema
+A theme's own colours, the same whatever the wallpaper.	Teeman omat värit, samat taustakuvasta riippumatta.
+Aequalyn Gaming	Aequalyn Gaming
+Auto	Automaattinen
+Back	Takaisin
+Battery	Akku
+Browse	Selaa
+Browser	Selain
+Casual	Arki
+Checking…	Tarkistetaan…
+Choose a desktop to continue.	Valitse työpöytä jatkaaksesi.
+Colours	Värit
+Colours come from	Värien lähde
+Computer	Tietokone
+Computer name	Tietokoneen nimi
+Connected: online installs available	Yhdistetty: verkkoasennus on mahdollinen
+Console keymap	Konsolin näppäinasettelu
+Could not write the debug skill (exit %1).	Vianetsintäohjetta ei voitu kirjoittaa (koodi %1).
+Creator	Sisällöntekijä
+Debug	Vianetsintä
+Desktop	Työpöytä
+Debug opens an AI repair session in a terminal; the first run may ask you to sign in.	Vianetsintä avaa tekoälyn korjausistunnon päätteeseen; ensimmäisellä kerralla saatetaan pyytää kirjautumaan.
+Detection exited %1	Tunnistus päättyi koodiin %1
+Detection failed: %1	Tunnistus epäonnistui: %1
+Developer	Kehittäjä
+Discord, Telegram, VLC, photos, torrents, calculator, clocks, weather	Discord, Telegram, VLC, valokuvat, torrentit, laskin, kellot, sää
+Disk	Levy
+Disks	Levyt
+Drag to turn it, Ctrl + scroll to zoom, click a location to take its time zone.	Käännä vetämällä, zoomaa Ctrl + rullalla, ota paikan aikavyöhyke napsauttamalla sitä.
+Dry run	Koeajo
+Dry run complete. Config written to %1	Koeajo on valmis. Määritykset kirjoitettiin tiedostoon %1
+EFI partition	EFI-osio
+Encryption	Salaus
+Encryption and boot	Salaus ja käynnistys
+Encrypt the system (LUKS2)	Salaa järjestelmä (LUKS2)
+Enjoy Your Distro!	Nauti jakelustasi!
+Enter a path to install.toml	Anna install.toml-tiedoston polku
+Erases the disk you chose and installs Aequalyn as its only system.	Tyhjentää valitun levyn ja asentaa Aequalynin ainoaksi järjestelmäksi.
+Every repair first asks for the disk Aequalyn is on and its system partition, unlocks it if it is encrypted, and mounts it. Then it does one of these:	Jokainen korjaus kysyy ensin levyn, jolla Aequalyn on, ja sen järjestelmäosion, avaa osion lukituksen, jos se on salattu, ja liittää sen. Sitten se tekee jonkin näistä:
+Every step writes into install.toml. You see it on Review, and nothing is installed until you approve it there.	Jokainen vaihe kirjoitetaan install.toml-tiedostoon. Näet sen Tarkistus-vaiheessa, eikä mitään asenneta ennen kuin hyväksyt sen siellä.
+Every wallpaper paints the desktop, the apps and the terminal in its own colours.	Jokainen taustakuva värittää työpöydän, sovellukset ja päätteen omilla väreillään.
+Extras	Lisät
+Failed to write config (exit %1).	Määrityksiä ei voitu kirjoittaa (koodi %1).
+File	Tiedosto
+Finish	Valmis
+Firmware	Laiteohjelmisto
+Fix an Aequalyn already on a disk: refresh its keyring, reinstall its kernel or bootloader, or open a shell in it.	Korjaa levyllä jo oleva Aequalyn: uusi sen avainrengas, asenna ydin tai käynnistyslatain uudelleen tai avaa siinä komentotulkki.
+Fix an installed Aequalyn from the live system	Korjaa asennettu Aequalyn live-järjestelmästä
+For a desktop that lost its sessions: reinstalls the compositor(s) you choose (at least one daily one) and their login entries, restages their home files, and can restore your settings from a backup in ~/.local/state/aequalyn/backups/.	Työpöydälle, joka on menettänyt istuntonsa: asentaa valitsemasi koostimet uudelleen (vähintään yhden päivittäiskäyttöön) kirjautumiskohtineen, palauttaa niiden tiedostot kotikansioon ja voi palauttaa asetuksesi varmuuskopiosta kansiosta ~/.local/state/aequalyn/backups/.
+For a computer that no longer shows Aequalyn when it starts: puts Limine back, with the firmware's boot entry and the menu's entries.	Tietokoneelle, joka ei enää näytä Aequalynia käynnistyessään: palauttaa Liminen, laiteohjelmiston käynnistysmerkinnän ja valikon kohdat.
+For a system that stops while starting: reinstalls its kernels and rebuilds the boot files. Without internet it uses the kernel on this ISO.	Järjestelmälle, joka pysähtyy käynnistyessään: asentaa ytimet uudelleen ja luo käynnistystiedostot uudestaan. Ilman internetiä käytetään tämän ISO-levykuvan ydintä.
+For updates that fail with "invalid or corrupted package (PGP signature)": sets up pacman's keys again and, online, installs the newest keyring.	Päivityksille, jotka epäonnistuvat virheeseen ”invalid or corrupted package (PGP signature)”: määrittää pacmanin avaimet uudelleen ja asentaa verkossa uusimman avainrenkaan.
+For your account and for root; it unlocks the disk too when encryption is on.	Tilillesi ja rootille; se avaa myös levyn, kun salaus on käytössä.
+Found on %1	Löytyi levyltä %1
+From a theme	Teemasta
+From the wallpaper	Taustakuvasta
+From the wallpaper, light	Taustakuvasta, vaalea
+Gaming session	Peli-istunto
+Gamer	Pelaaja
+Graphics	Grafiikka
+GTK apps follow the colours	GTK-sovellukset seuraavat värejä
+Hardware proposal and overview	Laitteistoehdotus ja yleiskuva
+Hostname, username, timezone and a matching password are required to continue.	Jatkaminen vaatii tietokoneen nimen, käyttäjänimen, aikavyöhykkeen ja täsmäävät salasanat.
+Hostname, user, timezone, password	Nimi, käyttäjä, aikavyöhyke, salasana
+How	Miten
+Identity	Tunnistetiedot
+Imported %1	%1 tuotiin
+Imported config loaded. Review and apply.	Tuodut määritykset ladattiin. Tarkista ja ota käyttöön.
+Imported configs don't store passwords: type one before installing.	Tuodut määritykset eivät sisällä salasanoja: kirjoita salasana ennen asennusta.
+Import failed: %1	Tuonti epäonnistui: %1
+Import install.toml	Tuo install.toml
+Install	Asenna
+Install Aequalyn	Asenna Aequalyn
+Installation complete	Asennus on valmis
+Installation complete. Log: %1	Asennus on valmis. Loki: %1
+Installation failed	Asennus epäonnistui
+Installer	Asennus
+Installing Aequalyn…	Asennetaan Aequalynia…
+Install on	Asennuspaikka
+Install, repair, or read the manual first	Asenna, korjaa tai lue ensin käyttöohje
+Internet	Internet
+Its name on the network, your account, and the keyboard layout of the text console.	Sen nimi verkossa, tilisi ja tekstikonsolin näppäinasettelu.
+Its widgets from left to right; move them later on the Bar page of Settings.	Sen pienoisohjelmat vasemmalta oikealle; siirrä niitä myöhemmin asetusten Palkki-sivulla.
+Join us at	Liity seuraamme:
+Keeps Windows and installs Aequalyn in the free space beside it.	Säilyttää Windowsin ja asentaa Aequalynin sen viereen vapaaseen tilaan.
+keymap %1	näppäinasettelu %1
+Language	Kieli
+Left	Vasen
+Light	Vaalea
+Light colours, made from the wallpaper.	Vaaleat värit, luotu taustakuvasta.
+Load	Lataa
+Log: %1	Loki: %1
+Look again	Etsi uudelleen
+Looking…	Etsitään…
+Looking at your hardware…	Tutkitaan laitteistoasi…
+Manual	Käsin
+Memory	Muisti
+Middle	Keskellä
+Minimal	Pelkistetty
+Need a hand?	Tarvitsetko apua?
+Next	Seuraava
+Next to Windows	Windowsin rinnalle
+No disk found to install on.	Asennukseen sopivaa levyä ei löytynyt.
+No disk selected.	Levyä ei ole valittu.
+No internet connection: the bundled offline repository is proposed, and an Online source would fail to download packages.	Ei internetyhteyttä: ehdotetaan mukana tulevaa offline-pakettilähdettä, sillä verkkolähteestä ei voisi ladata paketteja.
+No internet connection: the bundled offline repository is proposed, and Online as a package source could not download anything.	Ei internetyhteyttä: ehdotetaan mukana tulevaa offline-pakettilähdettä, sillä ”Verkosta” ei voisi ladata mitään.
+none	ei mitään
+Not connected: the offline install is proposed	Ei yhteyttä: ehdotetaan offline-asennusta
+Not found	Ei löytynyt
+Nothing is written to disk until you press Install.	Levylle ei kirjoiteta mitään ennen kuin painat Asenna.
+not root	ei root
+Not running as root: installing and repairing need it (start with sudo aequalyn-install).	Ei käynnissä rootina: asennus ja korjaus vaativat sen (käynnistä komennolla sudo aequalyn-install).
+Off	Pois
+Offline	Offline
+Ollama, llama.cpp and PyTorch	Ollama, llama.cpp ja PyTorch
+Choose at least one: the computer boots into the first chosen one (Hyprland, then niri, then labwc). The others can be installed later with aequalyn install compositor <name>.	Valitse vähintään yksi: tietokone käynnistyy ensimmäiseen valittuun (Hyprland, sitten niri, sitten labwc). Muut voi asentaa myöhemmin komennolla aequalyn install compositor <name>.
+Online	Verkosta
+On (LUKS2)	Päällä (LUKS2)
+Or start from a saved install.toml	Tai aloita tallennetusta install.toml-tiedostosta
+Packages	Paketit
+Packages from	Pakettien lähde
+Password	Salasana
+Passwords empty or do not match.	Salasanat ovat tyhjiä tai eivät täsmää.
+Preparing the AI debug session...	Valmistellaan tekoälyn vianetsintää...
+Processor	Suoritin
+Profiles	Profiilit
+Profiles, browser, sources	Profiilit, selain, lähteet
+Put Aequalyn on this computer: choose a disk, your account and your apps, review everything, then install.	Asenna Aequalyn tälle tietokoneelle: valitse levy, tilisi ja sovelluksesi, tarkista kaikki ja asenna sitten.
+Read the manual	Lue käyttöohje
+Reboot failed (exit %1). Reboot manually.	Uudelleenkäynnistys epäonnistui (koodi %1). Käynnistä uudelleen itse.
+Rebooting...	Käynnistetään uudelleen...
+Rebooting…	Käynnistetään uudelleen…
+Rebooting into your new system...	Käynnistetään uusi järjestelmäsi...
+Reboot Now	Käynnistä uudelleen
+Refresh the Arch Linux keyring	Uusi Arch Linuxin avainrengas
+Reinstall a compositor	Asenna koostin uudelleen
+Reinstall the bootloader	Asenna käynnistyslatain uudelleen
+Reinstall the kernel	Asenna ydin uudelleen
+Repair	Korjaa
+Repair an installation	Korjaa asennus
+Repair needs root: start the installer with sudo aequalyn-install.	Korjaus vaatii root-oikeudet: käynnistä asennus komennolla sudo aequalyn-install.
+Retry install	Yritä uudelleen
+Review	Tarkistus
+Review install.toml and apply	Tarkista install.toml ja ota käyttöön
+Right	Oikea
+Scan the code with your phone to get to us for help.	Lue koodi puhelimellasi, niin saat meiltä apua.
+Select a target disk to continue.	Valitse kohdelevy jatkaaksesi.
+Student	Opiskelija
+Summary	Yhteenveto
+Target disk, mode, encryption	Kohdelevy, tapa, salaus
+Terminal editor	Päätteen muokkain
+The base system and nothing more	Perusjärjestelmä eikä mitään muuta
+The gamescope console session (runs on Hyprland)	gamescopen konsoli-istunto (toimii Hyprlandin päällä)
+The base system is always there: Chromium, Files, a terminal. Minimal leaves it at that; the others add to it, any of them together.	Perusjärjestelmä on aina mukana: Chromium, Tiedostot ja pääte. Pelkistetty jää siihen; muut lisäävät siihen, ja niitä voi yhdistellä vapaasti.
+The disk Aequalyn goes on. The live USB you started from isn't listed.	Levy, jolle Aequalyn asennetaan. Live-USB, jolta käynnistit, ei näy luettelossa.
+The ISO bundles the base system only: what these profiles add is downloaded, at the first start with internet.	ISO sisältää vain perusjärjestelmän: näiden profiilien lisäykset ladataan ensimmäisellä käynnistyksellä, jolla on internetyhteys.
+The manual	Käyttöohje
+The manual (README.md) is not on this system.	Käyttöohjetta (README.md) ei ole tässä järjestelmässä.
+Theme and GTK apps	Teema ja GTK-sovellukset
+The password can't be empty.	Salasana ei voi olla tyhjä.
+✓  The passwords match.	✓  Salasanat täsmäävät.
+The top bar, at first start	Yläpalkki ensimmäisellä käynnistyksellä
+The computer name takes letters, digits and dashes (not at the start or end), up to 63.	Tietokoneen nimessä voi olla kirjaimia, numeroita ja yhdysviivoja (ei alussa tai lopussa), enintään 63.
+The username takes lowercase letters, digits, _ and -, starts with a letter, and is not a system account like root.	Käyttäjänimessä voi olla pieniä kirjaimia, numeroita, _ ja -, se alkaa kirjaimella eikä ole järjestelmätili kuten root.
+The keymap is a name like us, uk or de-latin1.	Näppäinasettelu on nimi kuten us, uk tai de-latin1.
+The two passwords don't match.	Salasanat eivät täsmää.
+The wallpaper	Taustakuva
+Third-party GTK apps take the desktop's colours too	Myös muiden tekijöiden GTK-sovellukset käyttävät työpöydän värejä
+This computer, and you	Tämä tietokone ja sinä
+Time zone	Aikavyöhyke
+User	Käyttäjä
+Uses the partitions you prepared yourself; nothing else is changed.	Käyttää itse valmistelemiasi osioita; mitään muuta ei muuteta.
+Use this computer's	Käytä tämän tietokoneen vyöhykettä
+Web apps	Verkkosovellukset
+Welcome	Tervetuloa
+We're sorry	Olemme pahoillamme
+What it proposes	Ehdotus
+What the installer found. Everything it proposes can be changed in the next steps.	Asennusohjelman löydöt. Kaikkea sen ehdottamaa voi muuttaa seuraavissa vaiheissa.
+What would you like to do?	Mitä haluat tehdä?
+Whole disk	Koko levy
+Windows	Windows
+Work	Työ
+Write install.toml (dry run)	Kirjoita install.toml (koeajo)
+Writes install.toml and installs nothing	Kirjoittaa install.toml-tiedoston eikä asenna mitään
+Writing…	Kirjoitetaan…
+Writing configuration...	Kirjoitetaan määrityksiä...
+Written to	Kirjoitettu tiedostoon
+Yes, a laptop	Kyllä, kannettava
+Your choices, in one file	Valintasi yhdessä tiedostossa
+Your computer	Tietokoneesi
+Your installation failed. Please look at the log, then retry.	Asennus epäonnistui. Katso lokia ja yritä uudelleen.
+Your password unlocks it at every start.	Salasanasi avaa sen joka käynnistyksellä.
+Your username	Käyttäjänimesi

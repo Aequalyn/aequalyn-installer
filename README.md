@@ -22,17 +22,20 @@ assembles them). Everything works without AI.
 
 The start page offers to install, to repair an installation, or to read the manual.
 
-The wizard speaks English, Romanian, Dutch, French and Spanish: the language codes in its
+The wizard speaks twelve languages: English, Romanian, Dutch, French, Spanish, German,
+Portuguese, Polish, Swedish, Norwegian, Danish and Finnish. The language codes in its
 header switch it at any time before installing (it starts in the live session's `LANG`).
 The language picked is also the installed system's: it goes into `install.toml` as
-`locale` (`ro_RO.UTF-8`, `nl_NL.UTF-8`, `fr_FR.UTF-8`, `es_ES.UTF-8` or `en_US.UTF-8`),
-and English is generated beside it. The translations live in `i18n/strings.py`, one row
-per English text; run `python3 i18n/strings.py` after editing it to write the catalogs
-(`i18n/ro.js`, ...). A text with no row shows in English. The manual page shows the
-README as it is, in English.
+`locale` (`ro_RO.UTF-8`, `de_DE.UTF-8`, `pt_PT.UTF-8`, `nb_NO.UTF-8` and so on), and
+English is generated beside it. The translations live in `i18n/`: `strings.py` has one row
+per English text with Romanian, Dutch, French and Spanish, and every later language a table
+of its own, `<lang>.tsv` (English, a tab, the translation). Run `python3 i18n/strings.py`
+after editing them: it checks them, says what a language still lacks, and writes the catalogs
+(`i18n/ro.js`, ...) and `Languages.js`. A new language is its table and a line in `NAMES`. A
+text with no row shows in English. The manual page shows the README as it is, in English.
 
 Every language fits the same window: the label column of the rows (`InfoRow`,
-`FieldRow`) is as wide as the longest label in any of the five languages (each row
+`FieldRow`) is as wide as the longest label in any of the languages (each row
 measures its own with `I18n.every`, and is given its label in English), and the step bar
 shares its width among the steps, each as tall as its description needs.
 
