@@ -50,12 +50,12 @@ Scope {
     readonly property string manualPath: root.installerDir + "/../README.md"
     // the bar widgets' names as the installer shows them
     // The wizard's language (picked at the top; it is also the installed system's locale).
-    // Starts from the live session's LANG, English when it is none of the five.
+    // Starts from the live session's LANG, English when it is none of these.
     property string lang: I18n.fromLocale(Quickshell.env("LANG"))
     readonly property var languages: I18n.languages
     // the text in this language; %1, %2 ... take `args` in order
     function t(text, args) { return I18n.tr(root.lang, text, args); }
-    // the rows' label column: as wide as the longest row label in any of the five languages
+    // the rows' label column: as wide as the longest row label in any language
     // (each row measures its own and widens it), so it is the same in every language and a
     // label is never cut; never under 128
     property real labelColumn: 128
