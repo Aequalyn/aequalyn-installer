@@ -44,7 +44,8 @@ shares its width among the steps, each as tall as its description needs.
 ## The flow, screen by screen
 
 Every screen, rendered from the installer itself (`screenshots/`; the
-identity, timezone and disk values are representative).
+identity, timezone, disk and log are examples). The row at the top changes the language
+at any moment: English and eleven more.
 
 **1-2 · Welcome and Identity** -- the hardware proposal with the
 connectivity verdict and the import row; then hostname, user, keymap,
@@ -56,7 +57,8 @@ window too low for a page, the page scrolls.
 
 **3-4 · Disk and Packages** -- the target, the install mode, LUKS2 and the
 ESP size; then the profiles (minimal, always there, and casual, developer, creator,
-gamer, student, work and AI, any of them together), the browser, the terminal editor,
+gamer, student, work and AI, any of them together), the desktop (Hyprland, niri or labwc,
+more than one if you like, and the gaming session), the browser, the terminal editor,
 the extras (web apps, Flatpak) and the package source, which
 proposes the bundled offline repository when there is no internet. The ISO bundles the
 base system: what the profiles add comes from the internet. On a machine started in
